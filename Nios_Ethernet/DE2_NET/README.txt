@@ -1,33 +1,39 @@
-DE2_NET
--------
+--------------------Lab 7 - Interfaceamento NIO ETHERNET--------------------
 
-This designs demonstrates how to use the Ethernet port using a Nios II system on the DE2 board. It sends packets, and using a loopback Ethernet cable, it'll receive the same packets which are then displayed. It also works if the board is connected to another packet source.
 
-Running the Design
-------------------
+GUILHERME DE SOUZA CARNEIRO GARCIA
+LAURA KNOLL GARCIA DE OLIVEIRA
 
-1) Launch the Quartus II software.
-2) Open the DE2_NET.qpf project located in the <install path>\DE2_NET folder. (File menu -> Open Project)
-3) Open the Programmer window. (Tools menu -> Programmer)
-4) The DE2_NET.sof programming file should be listed.
-   Check the 'Program/Configure' box and set up the JTAG programming hardware connection via the 'Hardware Setup' button.
-5) Press 'Start' to start programming. The design should now be programmed.
-6) Launch the Nios II IDE.
-7) Switch the workspace to the <install path>\DE2_NET folder.
-8) Build the project. (Project menu -> Build All)
-9) Run the project on the board. (Run menu)
 
-Using a loopback cable, you should see the packet data in the Nios II terminal. Otherwise, whenever the packet source sends a packet, then the Nios II terminal will display the packet data.
+Este projeto implementa um servidor web HTTP/1.1 embarcado em um processador Nios II (Intel/Altera FPGA), utilizando o sistema operacional de tempo real MicroC/OS-II, a pilha TCP/IP NicheStack e a placa DE2. 
 
-User Inputs to the Design
--------------------------
+O sistema recebe mensagens de texto via requisições HTTP 'POST' enviadas por um navegador web, repassa os dados para um periférico de hardware customizado ('USER_HW') desenvolvido em VHDL e devolve o resultado processado de volta para a página web.
 
-None.
+A pasta Snapshots tem as fotos do projeto, mostrando o seu correto funcionamento, e a pasta pag_html tem a página html que foi usada para o envio dos caracteres, junto com seu javascript que dita o seu funcionamento.
 
-Compiling the Design
---------------------
 
-1) Launch the Quartus II software.
-2) Open the DE2_NET.qpf project located in the <install path>\DE2_NET folder. (File menu -> Open Project)
-3) Start compilation. (Processing -> Start Compilation)
-4) After compilation is finished, you can run the design with the generated SOF file. See 'Running the Design' above, which includes steps to build the Nios II project.
+---Arquitetura do Sistema---
+
+A parte do DHCP reaproveitada do projeto base disponibilizado na página do professor
+
+No sistema, existem duas threads, a thread HttpRxTask que é a produtora/receptora e tem a maior prioridade e a thread HttpTxTask que é consumidora/transmissora e tem menor prioridade. Durante a execução a thread Tx chama OSQPend(HttpReqQ, ...) e fica dormindo porque a fila está vazia e a thread Rx configura o socket TCP, chama accept(...) e fica dormindo também porque ninguém se conectou. 
+
+O servidor web se conecta no IP da placa e na porta 80 por meio do DHCP e envia uma mensagem em forma de requisição HTTP 'POST'. A placa de rede avisa a NicheStack, que acorda a thread Rx. A thread lê os bytes e extrai o texto do POST com o picohttpparser e trava para receber no máximo 100 caracteres. A RX então chama OSSemPend(HttpSlotSem, ...) para pegar o semáforo e preenche a variável req_atual com o socket e o texto que chegou e chama OSQPost(HttpReqQ, &req_atual) colocando o endereço da struct dentro da fila. Então a thread Rx chama o accept() e volta a dormir novamente enquanto não há novas conexões
+
+Como agora há uma mensagem na fila, o MicroC/OS-II marca a thread Tx como pronta para rodar então ela acorda e pega o ponteiro de req_atual e começa a enviar letra por letra o valor para o USER_HW por meio da função IOWR. O USER_HW por sua vez, pega o caractere e soma 1, ou devolve 0 se o caractere for 0xF7. Depois de enviar todos os caracteres da mensagem e receber todas as respostas do USER_HW, a Tx monta o HTTP/1.1 200 OK e envia de volta pelo send() fechando o socket em seguida. Depois disso a Tx libera o semáforo OSSemPost(HttpSlotSem) e volta a dormir. 
+
+O servidor web recebe a resposta e a exibe na página. 
+
+O uso do semáforo binário é importante porque ele garante a exclusão mútua, para que as threads não mexam naquela região de memória ao mesmo tempo. 
+
+[ Navegador Web (PC) ]
+        │  HTTP POST (texto até 100 chars)
+        ▼
+[ Thread RX (HttpRxTask) ]  ──(OSQPost)──► [ Fila: HttpReqQ ]
+        ▲                                         │
+        │ (OSSemPost)                             ▼ (OSQPend)
+[ Semáforo: HttpSlotSem ] ◄──(libera)── [ Thread TX (HttpTxTask) ]
+                                                  │  ▲
+                                      IOWR (char) │  │ IORD (char + 1)
+                                                  ▼  │
+                                          [ Hardware: USER_HW ]
