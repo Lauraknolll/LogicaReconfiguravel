@@ -1,0 +1,120 @@
+@import url('https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300..900;1,300..900&display=swap');
+
+/* Centraliza o texto*/
+h1 {
+  font-size: 60px;
+  text-align: center;
+  color:#e5aea9;
+  font-family: "Rubik", sans-serif;
+}
+/* Arruma o texto do parágrafo*/
+p,
+li {
+  font-size: 16px;
+  line-height: 2;
+  text-align: center;
+  color:#ecdfd2;
+  font-family: "Rubik", sans-serif;
+  max-width: 100%;
+}
+/* Cor do fundo*/
+html {
+  background-color: #081849;
+}
+/* Coisas aplicadas ao body*/
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #1e2f42;
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    justify-content: center; /* Centraliza o cartão verticalmente */
+    align-items: center;     /* Centraliza o cartão horizontalmente */
+}
+
+.cartao {
+    background-color: #324f6e;
+    border: 2px solid #e5aea9;
+    border-radius: 60px;
+    padding: 3rem;
+    width: 90%;
+    max-width: 850px;
+    text-align: center;
+}
+
+#digitar_IP, #digitar_velocidade, #digitar_num_rodizio, #selecionar_csv, #corpo_tabela, #exibir_total {
+    /*background-color: #252525; *//* Exemplo: dá um fundo levemente diferente só para esse bloco */
+    text-align: center;
+    color:#ecdfd2;
+    font-family: "Rubik", sans-serif;
+}
+
+button{
+    width: 160px;          /* 1. Define uma largura menor que o formulário */
+    display: block;        /* 2. Faz o botão se comportar como um bloco independente */
+    margin: 20px auto 0;
+    background-color: #e5aea9;
+    color: #324f6e;
+    border: none;
+    border-radius: 5px;
+    padding: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 10px;
+    cursor: pointer; /* Faz aparecer a mãozinha de clique */
+    transition: transform 0.1s, background-color 0.2s;
+}
+/* Muda levemente a cor quando o mouse passa por cima */
+button:hover {
+    filter: brightness(1.1);
+}
+
+/* Faz o botão "afundar" levemente no exato momento do clique */
+button:active {
+    transform: scale(0.96);
+}
+
+section {
+    margin-bottom: 14px; /* Separa verticalmente cada linha de pergunta */
+}
+
+input {
+    padding: 4px 10px;   /* Deixa a caixinha branca um pouco mais alta e confortável */
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+
+table{
+    width: 100%;
+    border-radius: 5px;
+    border: 2px solid #e5aea9;
+    margin-top: 25px; /* Empurra a tabela 25 pixels para baixo */
+}
+
+thead{
+    color: #e6a8a1;
+}
+
+th {
+    padding: 10px 12px;
+    text-align: center;
+    font-weight: bold;
+    font-family: "Rubik", sans-serif;
+}
+
+/* 3. Células de dados (td dentro do tbody) */
+tbody td {
+    padding: 8px 12px;
+    color: #ffffff;
+    border-bottom: 1px solid #324f6e; /* Linha sutil separando cada carro */
+}
+
+/* 4. Destaque suave ao passar o mouse em uma linha */
+tbody tr:hover {
+    background-color: #273d56;
+}
+
