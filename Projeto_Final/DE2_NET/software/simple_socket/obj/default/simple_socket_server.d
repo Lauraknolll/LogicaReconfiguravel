@@ -34,7 +34,7 @@ obj/default/simple_socket_server.o: simple_socket_server.c \
   ../simple_socket_bsp//iniche/src/h/tcpport.h \
   ../simple_socket_bsp//HAL/inc/io.h \
   ../simple_socket_bsp//HAL/inc/alt_types.h ../simple_socket_bsp/system.h \
-  basic_io.h ../simple_socket_bsp//HAL/inc/sys/alt_irq.h
+  basic_io.h ../simple_socket_bsp//HAL/inc/sys/alt_irq.h picohttpparser.h
 
 ../simple_socket_bsp//HAL/inc/includes.h:
 
@@ -121,3 +121,5 @@ alt_error_handler.h:
 basic_io.h:
 
 ../simple_socket_bsp//HAL/inc/sys/alt_irq.h:
+
+picohttpparser.h:

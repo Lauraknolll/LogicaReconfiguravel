@@ -44,6 +44,8 @@
 #include "system.h"
 #include "basic_io.h"
 
+#include "picohttpparser.h"
+
 
 /*
  * Global handles (pointers) to our MicroC/OS-II resources. All of resources 
@@ -344,56 +346,138 @@ void sss_handle_receive(SSSConn* conn)
   int data_used = 0, rx_code = 0;
   INT8U *lf_addr; 
   
+  size_t prev_buflen = 0;
+  size_t buflen = 0;
+
+  // Variáveis do picohttpparser
+  const char *method, *path;
+  int minor_version;
+  struct phr_header headers[32];
+  size_t method_len, path_len, num_headers;
+  int pret;
+
   conn->rx_rd_pos = conn->rx_buffer;
   conn->rx_wr_pos = conn->rx_buffer;
-  
-  printf("[sss_handle_receive] processing RX data\n");
-  
-  while(conn->state != CLOSE)
+  memset(conn->rx_buffer, 0, SSS_RX_BUF_SIZE);
+
+  printf("\n--- [Nova conexao recebida] ---\n");
+
+  while (conn->state != CLOSE)
   {
-    /* Find the Carriage return which marks the end of the header */
-    lf_addr = strchr(conn->rx_buffer, '\n');
-      
-    if(lf_addr)
-    {
+	  rx_code = recv(conn->fd, conn->rx_wr_pos,
+					 SSS_RX_BUF_SIZE - buflen - 1, 0);
+
+	  if (rx_code <= 0)
+	  {
+		  printf("[INFO] Conexao encerrada pelo cliente ou erro (rx_code=%d)\n", rx_code);
+		  conn->state = CLOSE;
+		  break;
+	  }
+
+	  prev_buflen = buflen;
+	  buflen += rx_code;
+	  conn->rx_wr_pos += rx_code;
+	  *conn->rx_wr_pos = '\0';
+
+	  // Faz o parse do cabeçalho HTTP
+	  num_headers = sizeof(headers) / sizeof(headers[0]);
+	  pret = phr_parse_request((const char *)conn->rx_buffer, buflen,
+							   &method, &method_len,
+							   &path, &path_len,
+							   &minor_version,
+							   headers, &num_headers,
+							   prev_buflen);
+
+	  if (pret > 0)
+	  {
+		  int content_length = 0;
+		  size_t i;
+
+		  for (i = 0; i < num_headers; i++)
+		  {
+			  if (headers[i].name_len == 14 &&
+				  strncasecmp(headers[i].name, "Content-Length", 14) == 0)
+			  {
+				  content_length = atoi(headers[i].value);
+				  break;
+			  }
+		  }
+
+		  int body_recebido = buflen - pret;
+		  if (body_recebido >= content_length)
+		  {
+			  char *body = (char *)conn->rx_buffer + pret;
+			  body[content_length] = '\0';
+
+			  // PRINTA NA TELA (Console do Nios II) O QUE CHEGOU
+			  printf("Metodo HTTP: %.*s\n", (int)method_len, method);
+			  printf("Content-Length: %d bytes\n", content_length);
+			  printf("BODY RECEBIDO: [%s]\n", body);
+			  printf("-------------------------------\n");
+
+			  // Responde um OK básico em JSON para destravar o await fetch() do seu JS
+			  const char *resposta_teste =
+				  "HTTP/1.1 200 OK\r\n"
+				  "Access-Control-Allow-Origin: *\r\n"
+				  "Content-Type: application/json\r\n"
+				  "Content-Length: 75\r\n"
+				  "Connection: close\r\n\r\n"
+				  "{\"status\":\"TESTE_OK\",\"quantidade\":0,\"codigo\":\"0000\",\"carimboTempo\":\"-\"}";
+
+			  send(conn->fd, resposta_teste, strlen(resposta_teste), 0);
+
+			  conn->state = CLOSE;
+			  break;
+		  }
+	  }
+	  else if (pret == -1)
+	  {
+		  printf("[ERRO] Requisicao HTTP invalida! Buffer bruto:\n%s\n", conn->rx_buffer);
+		  conn->state = CLOSE;
+		  break;
+	  }
+  }
+
+    //if(lf_addr)
+    //{
       /* go off and do whatever the user wanted us to do */
-      sss_exec_command(conn);
-    }
+      //sss_exec_command(conn);
+    //}
     /* No newline received? Then ask the socket for data */
-    else
-    {
-      rx_code = recv(conn->fd, conn->rx_wr_pos, 
-        SSS_RX_BUF_SIZE - (conn->rx_wr_pos - conn->rx_buffer) -1, 0);
+    //else
+    //{
+      //rx_code = recv(conn->fd, conn->rx_wr_pos,
+        //SSS_RX_BUF_SIZE - (conn->rx_wr_pos - conn->rx_buffer) -1, 0);
           
-     if(rx_code > 0)
-      {
-        conn->rx_wr_pos += rx_code;
+     //if(rx_code > 0)
+      //{
+        //conn->rx_wr_pos += rx_code;
         
         /* Zero terminate so we can use string functions */
-        *(conn->rx_wr_pos+1) = 0;
-      }
-    }
+        //*(conn->rx_wr_pos+1) = 0;
+      //}
+    //}
 
     /* 
      * When the quit command is received, update our connection state so that
      * we can exit the while() loop and close the connection
      */
-    conn->state = conn->close ? CLOSE : READY;
+    //conn->state = conn->close ? CLOSE : READY;
 
     /* Manage buffer */
-    data_used = conn->rx_rd_pos - conn->rx_buffer;
-    memmove(conn->rx_buffer, conn->rx_rd_pos, 
-       conn->rx_wr_pos - conn->rx_rd_pos);
-    conn->rx_rd_pos = conn->rx_buffer;
-    conn->rx_wr_pos -= data_used;
-    memset(conn->rx_wr_pos, 0, data_used);
-  }
+    //data_used = conn->rx_rd_pos - conn->rx_buffer;
+    //memmove(conn->rx_buffer, conn->rx_rd_pos,
+       //conn->rx_wr_pos - conn->rx_rd_pos);
+    //conn->rx_rd_pos = conn->rx_buffer;
+    //conn->rx_wr_pos -= data_used;
+    //memset(conn->rx_wr_pos, 0, data_used);
+  //}
 
   printf("[sss_handle_receive] closing connection\n");
   close(conn->fd);
   sss_reset_connection(conn);
   
-  return;
+  //return;
 }
 
 /*

@@ -34,7 +34,7 @@ async function enviar_configuracao(ip)
         document.getElementById("velocidade").value = "";
         document.getElementById("num_rodizio").value = "";
 
-        let textoResposta = await resposta.text();
+        let textoResposta = await resposta.json();
         return textoResposta;
 
     } 
@@ -81,7 +81,7 @@ function processar_lote()
     let ip = document.getElementById("IP").value;
     let arquivo_entrada = document.getElementById("arquivo_csv");
 
-    if(arquivo_entrada.files.lenght == 0)
+    if(arquivo_entrada.files.length == 0)
     {
         alert("Selecione um arquivo .csv primeiro!");
         return;        
