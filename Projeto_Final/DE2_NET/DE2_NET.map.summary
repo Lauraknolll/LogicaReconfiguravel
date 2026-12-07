@@ -1,12 +1,12 @@
-Analysis & Synthesis Status : Successful - Mon Dec 07 15:39:40 2026
+Analysis & Synthesis Status : Successful - Mon Dec 07 19:40:55 2026
 Quartus II 64-Bit Version : 13.0.1 Build 232 06/12/2013 SP 1 SJ Web Edition
 Revision Name : DE2_NET
 Top-level Entity Name : DE2_NET
 Family : Cyclone II
-Total logic elements : 8,044
-    Total combinational functions : 6,538
-    Dedicated logic registers : 4,357
-Total registers : 4357
+Total logic elements : 8,124
+    Total combinational functions : 6,591
+    Dedicated logic registers : 4,395
+Total registers : 4395
 Total pins : 429
 Total virtual pins : 0
 Total memory bits : 387,200

@@ -14,9 +14,6 @@ end entity;
 
 architecture a_USER_HW of USER_HW is 
 
-
-	
-
 	signal REG_VEL_MEDIA_WR, REG_VEL_VIA_CARACTERE_RODIZIO_WR, REG_4CARACTERES_PLACA_SUP_WR,REG_3CARACTERES_PLACA_INF_WR,REG_CARIMBO_TEMPO_WR : std_logic_vector (31 downto 0);
 
 	signal REG_STATUS_RD, REG_QTD_INFRACAO_VEL_RD, REG_QTD_INFRACAO_RODIZIO_RD,REG_QTD_INFRACAO_RD: std_logic_vector (31 downto 0);
@@ -70,11 +67,11 @@ architecture a_USER_HW of USER_HW is
 					elsif LER = '1' then
 						case ADD is
 							when "010" =>
-								REG_CONTROL <= DADO_ESCRITA;
+								--REG_CONTROL <= DADO_ESCRITA;
 								
 								if (DADO_ESCRITA(31) = '1') then
-									wr_en_bram0 <= '0';
-									REG_CONTROL(31) <= '0';
+									--wr_en_bram0 <= '0';
+									--REG_CONTROL(31) <= '0';
 								end if;	
 							when others => null;
 						end case;	

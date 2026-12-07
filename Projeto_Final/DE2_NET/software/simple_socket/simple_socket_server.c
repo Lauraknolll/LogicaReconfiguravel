@@ -46,6 +46,9 @@
 
 #include "picohttpparser.h"
 
+#ifndef USER_HW_BASE
+#define USER_HW_BASE USER_HW_0_BASE
+#endif
 
 /*
  * Global handles (pointers) to our MicroC/OS-II resources. All of resources 
@@ -319,7 +322,101 @@ void sss_exec_command(SSSConn* conn)
   
   return;
 }
+//funções para processar as mensagens que recebe do navegador
 
+static alt_u32 empacotar_chars(const char *s, int len)
+{
+    alt_u32 val = 0;
+    int i;
+    unsigned char c;
+
+    for (i = 0; i < len; i++)
+    {
+        c = (s && s[i] != '\0') ? (unsigned char)s[i] : 0;
+        val = (val << 8) | c;
+    }
+    return val;
+}
+
+static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz)
+{
+	//pega só o tipo da mensagem
+    char *tipo = strtok(body, ";");
+    if (tipo == NULL)
+    {
+        snprintf(status_out, status_sz, "FORMATO_INVALIDO");
+        return;
+    }
+
+    // se for configuração
+    if (strcmp(tipo, "CFG") == 0)
+    {
+    	//separa pelas vírgulas a velocidade e CFG;70;8
+        char *vel_str = strtok(NULL, ";");
+        char *rod_str = strtok(NULL, ";\r\n");
+
+        int vel_cfg = vel_str ? atoi(vel_str) : 0;
+        int rod_dig = rod_str ? atoi(rod_str) : 0;
+
+        alt_u32 cfg = ((alt_u32)(vel_cfg & 0x3FF)) |          /* [9:0]  velocidade (até 1023) */
+                      (((alt_u32)(rod_dig & 0xF)) << 10);     /* [13:10] rodízio */
+
+        //envia pra placa
+        IOWR(USER_HW_BASE, 1, cfg);
+
+        printf("[HW CFG] vel_via=%d | rodizio=%d\n", vel_cfg, rod_dig);
+        snprintf(status_out, status_sz, "CFG_OK");
+    }
+    // se for veiculo
+    else if (strcmp(tipo, "VEI") == 0)
+    {
+    	//separa a placa, a velocidade e a data/hora por vírgulas VEI;XYZ9K88;68;12/11/2026 08:12:33
+        char *placa     = strtok(NULL, ";");
+        char *vel_str   = strtok(NULL, ";");
+        char *data_hora = strtok(NULL, ";\r\n");
+
+        int vel_veiculo = vel_str ? atoi(vel_str) : 0;
+
+        char sup4[4] = {0};
+        char inf3[3] = {0};
+        if (placa)
+        {
+            int p_len = (int)strlen(placa);
+            int i;
+            for (i = 0; i < 4 && i < p_len; i++)
+            {
+                sup4[i] = placa[i];
+            }
+            if (p_len > 3)
+            {
+                int start = p_len - 3;
+                int i;
+                if (start < 0) start = 0;
+                for (i = 0; i < 3 && (start + i) < p_len; i++)
+                {
+                    inf3[i] = placa[start + i];
+                }
+            }
+        }
+
+        //envia pra placa
+        IOWR(USER_HW_BASE, 0, (alt_u32)vel_veiculo);
+        IOWR(USER_HW_BASE, 2, empacotar_chars(sup4, 4));
+        IOWR(USER_HW_BASE, 3, empacotar_chars(inf3, 3));
+
+        alt_u32 ts_val = data_hora ? (alt_u32)strtoul(data_hora, NULL, 10) : 0;
+        //IOWR(USER_HW_BASE, 4, ts_val);
+
+        printf("[HW VEI] placa=%s | vel=%d | dt=%s\n",
+               placa ? placa : "", vel_veiculo, data_hora ? data_hora : "");
+
+        snprintf(status_out, status_sz, "VEI_OK");
+    }
+    else
+    {
+        snprintf(status_out, status_sz, "COMANDO_DESCONHECIDO");
+    }
+}
 /*
  * sss_handle_receive()
  * 
@@ -429,8 +526,11 @@ void sss_handle_receive(SSSConn* conn)
 			  printf("BODY RECEBIDO: [%s]\n", body);
 			  printf("-------------------------------\n");
 
+			  char status_hw[32];
+			  processar_mensagem_hw(body, status_hw, sizeof(status_hw));
+
 			  // Responde um OK básico em JSON para destravar o await fetch() do seu JS
-			  const char *corpo =
+			  /*const char *corpo =
 			      "{\"status\":\"TESTE_OK\",\"quantidade\":0,\"codigo\":\"0000\",\"carimboTempo\":\"-\"}";
 
 			  char resposta[512];
@@ -444,6 +544,23 @@ void sss_handle_receive(SSSConn* conn)
 
 			  send(conn->fd, resposta, n, 0);
 
+			  conn->state = CLOSE;
+			  break;*/
+			  char corpo[256];
+			  snprintf(corpo, sizeof(corpo),
+			           "{\"status\":\"%s\",\"quantidade\":0,\"codigo\":\"0000\",\"carimboTempo\":\"-\"}",
+			           status_hw);
+
+			  char resposta[512];
+			  int n = snprintf(resposta, sizeof(resposta),
+			                   "HTTP/1.1 200 OK\r\n"
+			                   "Access-Control-Allow-Origin: *\r\n"
+			                   "Content-Type: application/json\r\n"
+			                   "Content-Length: %d\r\n"
+			                   "Connection: close\r\n\r\n%s",
+			                   (int)strlen(corpo), corpo);
+
+			  send(conn->fd, resposta, n, 0);
 			  conn->state = CLOSE;
 			  break;
 		  }

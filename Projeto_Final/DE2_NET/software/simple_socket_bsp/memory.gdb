@@ -3,7 +3,7 @@
 # Machine generated for CPU 'cpu_0' in SOPC Builder design 'system_0'
 # SOPC Builder design path: C:/Users/laura/Documents/Logica/Projeto_Final/DE2_NET/system_0.sopcinfo
 #
-# Generated: Wed Nov 25 10:57:30 BRST 2026
+# Generated: Mon Dec 07 19:11:41 BRST 2026
 
 # DO NOT MODIFY THIS FILE
 #
@@ -56,4 +56,4 @@ memory 0x1400000 0x1800000 cache
 memory 0x1a00000 0x1a80000 cache
 
 # epcs_controller
-memory 0x1a81800 0x1a82000 cache
+memory 0x1a81000 0x1a81800 cache
