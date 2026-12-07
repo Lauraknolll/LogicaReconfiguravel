@@ -128,7 +128,7 @@ void SSSCreateTasks();
 /*
  * IP Port(s) for our application(s)
  */
-#define SSS_PORT 30
+#define SSS_PORT 80
 
 /* Definition of Task Stack size for tasks not using Nichestack */
 #define   TASK_STACKSIZE       2048

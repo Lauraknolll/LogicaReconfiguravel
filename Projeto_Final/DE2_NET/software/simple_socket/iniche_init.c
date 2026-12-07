@@ -96,7 +96,20 @@ void SSSInitialTask(void *task_data)
   
   /* Application Specific Task Launching Code Block Begin */
 
-  printf("\nSimple Socket Server starting up\n");
+   printf("\nSimple Socket Server starting up\n");
+
+   /* Create the main simple socket server task. */
+   TK_NEWTASK(&ssstask);
+
+   /* create os data structures */
+   SSSCreateOSDataStructs();
+
+   /* create the other tasks */
+   SSSCreateTasks();
+
+   /* This task is deleted because there is no need for it to run again */
+   error_code = OSTaskDel(OS_PRIO_SELF);
+   alt_uCOSIIErrorHandler(error_code, 0);
 
   /* Create the main simple socket server task. */
   //TK_NEWTASK(&ssstask);
@@ -112,7 +125,7 @@ void SSSInitialTask(void *task_data)
   /*This task is deleted because there is no need for it to run again */
   //error_code = OSTaskDel(OS_PRIO_SELF);
   //alt_uCOSIIErrorHandler(error_code, 0);
-  LCD_Init();
+  /*LCD_Init();
   int sw, but;
   char Text[16] = "Requisitando aq";
   LCD_Show_Text(Text);
@@ -165,7 +178,7 @@ void SSSInitialTask(void *task_data)
 	    	memcpy(buf, original, 12 * sizeof(char));
 	    }
 	    msleep(1000);*/
-	  	sw = IORD_ALTERA_AVALON_PIO_DATA(SWITCH_PIO_BASE) & 0x03;
+	  	/*sw = IORD_ALTERA_AVALON_PIO_DATA(SWITCH_PIO_BASE) & 0x03;
 		but = IORD_ALTERA_AVALON_PIO_DATA(BUTTON_PIO_BASE) & 0x0F;
 
 		  	if(flag == 0) // estado de escolha
@@ -282,7 +295,7 @@ void SSSInitialTask(void *task_data)
 		  	lastbut=but;
 
 	    msleep(100);
-  }
+  }*/
 }
 
 /* Main creates a single task, SSSInitialTask, and starts task scheduler.

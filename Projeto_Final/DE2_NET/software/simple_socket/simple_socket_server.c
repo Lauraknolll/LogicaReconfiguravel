@@ -243,7 +243,7 @@ void sss_handle_accept(int listen_socket, SSSConn* conn)
      else
      {
         (conn)->fd = socket;
-        sss_send_menu(conn);
+        //sss_send_menu(conn);
         printf("[sss_handle_accept] accepted connection request from %s\n",
                inet_ntoa(incoming_addr.sin_addr));
      }
@@ -390,6 +390,20 @@ void sss_handle_receive(SSSConn* conn)
 
 	  if (pret > 0)
 	  {
+		  if (method_len == 7 && strncmp(method, "OPTIONS", 7) == 0)
+		  {
+		      const char *preflight =
+		          "HTTP/1.1 204 No Content\r\n"
+		          "Access-Control-Allow-Origin: *\r\n"
+		          "Access-Control-Allow-Methods: POST, GET, OPTIONS\r\n"
+		          "Access-Control-Allow-Headers: Content-Type\r\n"
+		          "Content-Length: 0\r\n"
+		          "Connection: close\r\n\r\n";
+		      send(conn->fd, preflight, strlen(preflight), 0);
+		      conn->state = CLOSE;
+		      break;
+		  }
+
 		  int content_length = 0;
 		  size_t i;
 
@@ -416,15 +430,19 @@ void sss_handle_receive(SSSConn* conn)
 			  printf("-------------------------------\n");
 
 			  // Responde um OK básico em JSON para destravar o await fetch() do seu JS
-			  const char *resposta_teste =
-				  "HTTP/1.1 200 OK\r\n"
-				  "Access-Control-Allow-Origin: *\r\n"
-				  "Content-Type: application/json\r\n"
-				  "Content-Length: 75\r\n"
-				  "Connection: close\r\n\r\n"
-				  "{\"status\":\"TESTE_OK\",\"quantidade\":0,\"codigo\":\"0000\",\"carimboTempo\":\"-\"}";
+			  const char *corpo =
+			      "{\"status\":\"TESTE_OK\",\"quantidade\":0,\"codigo\":\"0000\",\"carimboTempo\":\"-\"}";
 
-			  send(conn->fd, resposta_teste, strlen(resposta_teste), 0);
+			  char resposta[512];
+			  int n = sprintf(resposta,
+			      "HTTP/1.1 200 OK\r\n"
+			      "Access-Control-Allow-Origin: *\r\n"
+			      "Content-Type: application/json\r\n"
+			      "Content-Length: %d\r\n"
+			      "Connection: close\r\n\r\n%s",
+			      (int)strlen(corpo), corpo);
+
+			  send(conn->fd, resposta, n, 0);
 
 			  conn->state = CLOSE;
 			  break;

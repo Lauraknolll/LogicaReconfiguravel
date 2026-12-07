@@ -1,4 +1,4 @@
-let MODO_SIMULACAO = true;
+let MODO_SIMULACAO = false;
 let historico_autuacoes = [];
 let total_infracoes = 0;
 
@@ -66,14 +66,22 @@ async function enviar_veiculos(ip, linha_veiculo)
     };
     }
     
-    let resposta = await fetch("http://" + ip + "/", {
-        method: "POST",
-        headers: { "Content-Type": "text/plain" },
-        body: mensagem
-    });
-
-    let autuacao = await resposta.text();
-    return autuacao;
+    try
+    {
+        let resposta = await fetch("http://" + ip + "/", {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: mensagem
+        });
+    
+        let autuacao = await resposta.json();
+        return autuacao;
+    }
+    catch (erro) 
+    {
+        alert("Não foi possível conectar ao IP " + ip);
+        console.error(erro);
+    }
 }
 
 function processar_lote()
