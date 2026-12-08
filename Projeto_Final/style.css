@@ -32,7 +32,8 @@ body {
     margin: 0;
     display: flex;
     justify-content: center; /* Centraliza o cartão verticalmente */
-    align-items: center;     /* Centraliza o cartão horizontalmente */
+    align-items: flex-start;   /* começa do topo, não centraliza */
+    padding: 40px 20px;        /* espaço em cima e embaixo */
 }
 
 .cartao {
@@ -43,12 +44,19 @@ body {
     width: 90%;
     max-width: 850px;
     text-align: center;
+    margin: 0 auto;            /* centraliza na horizontal */
 }
 
 #digitar_IP, #digitar_velocidade, #digitar_num_rodizio, #selecionar_csv, #corpo_tabela, #exibir_total, #total_vel, #total_rod {
     /*background-color: #252525; *//* Exemplo: dá um fundo levemente diferente só para esse bloco */
     text-align: center;
     color:#ecdfd2;
+    font-family: "Rubik", sans-serif;
+}
+
+#exibir_cfg_escolhida {
+    text-align: center;
+    color: #e5aea9;
     font-family: "Rubik", sans-serif;
 }
 

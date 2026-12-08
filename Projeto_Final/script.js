@@ -1,5 +1,7 @@
 let MODO_SIMULACAO = false;
 let historico_autuacoes = [];
+let cfg_velocidade = "";
+let cfg_rodizio = "";
 
 async function enviar_configuracao(ip) 
 {
@@ -11,6 +13,10 @@ async function enviar_configuracao(ip)
 
     //Pega a mensagem pra identificar que é configuração do bloco
     let mensagem = "CFG;" + velocidade + ";" + numero;
+
+    //Guardo para escrever no csv
+    cfg_velocidade = velocidade;
+    cfg_rodizio = numero;
 
     if(MODO_SIMULACAO)
     {
@@ -84,6 +90,16 @@ async function enviar_veiculos(ip, linha_veiculo)
     }
 }
 
+function limpar_resultados()
+{
+    document.getElementById("corpo_tabela").innerHTML = "";
+    historico_autuacoes = [];
+    document.getElementById("exibir_total").innerText = "";
+    document.getElementById("total_vel").innerText = "";
+    document.getElementById("total_rod").innerText = "";
+    document.getElementById("exibir_cfg_escolhida").innerText = "";
+}
+
 function processar_lote()
 {
     let ip = document.getElementById("IP").value;
@@ -101,6 +117,8 @@ function processar_lote()
     // onload define o que fazer quando terminar de ler porque leva alguns milissegundos
     leitor.onload = async function (evento) 
     {
+        //limpa a tabela toda vez que carrega um lote novo
+        limpar_resultados();
         // o conteúdo fica guardado em evento.target.result
         let conteudo = evento.target.result;
         // splito pelas linhas
@@ -111,6 +129,7 @@ function processar_lote()
 
         for(let i = 1; i < linhas.length; i++)
         {
+            const pausa = (ms) => new Promise(resolve => setTimeout(resolve, ms));
             // trim remove espaços em branco do começo e do final da string
             let linha_atual = linhas[i].trim();
 
@@ -119,8 +138,10 @@ function processar_lote()
 
             console.log("Enviando linha " + i + ":" + linha_atual);
 
-            const { status, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote } = await enviar_veiculos(ip, linha_atual);
-            registrar_resultado(linha_atual, status, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote);
+            const r = await enviar_veiculos(ip, linha_atual);
+            if (!r) { console.log("Resposta inválida, interrompendo."); break; }
+            registrar_resultado(linha_atual, r.status, r.motivo, r.qtd_infra_vel, r.qtd_infra_rod, r.qtd_infra_lote);
+            await pausa(2000);   // 2 segundos por veículo
         }
 
         console.log("Leitura do arquivo concluída!");
@@ -130,9 +151,11 @@ function processar_lote()
     leitor.readAsText(arquivo);
 }
 
-function registrar_resultado(linha_veiculo, status, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote)
+function registrar_resultado(linha_veiculo, status, motivo, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote)
 {
-    historico_autuacoes.push(linha_veiculo + ";" + status);
+    document.getElementById("exibir_cfg_escolhida").innerHTML = "Velocidade da via: " + cfg_velocidade + " km/h | Dígito do rodízio: " + cfg_rodizio;
+
+    historico_autuacoes.push(linha_veiculo + ";" + status + ";" + motivo);
 
     let partes = linha_veiculo.split(";");
     let placa = partes[0];
@@ -146,7 +169,8 @@ function registrar_resultado(linha_veiculo, status, qtd_infra_vel, qtd_infra_rod
         "<td>" + placa + "</td>" +
         "<td>" + velocidade + "</td>" +
         "<td>" + data_hora + "</td>" +
-        "<td>" + status + "</td>";
+        "<td>" + status + "</td>" +
+        "<td>" + motivo + "</td>";
 
     // Pendura a linha na tela imediatamente
     tbody.appendChild(nova_linha);
@@ -154,5 +178,38 @@ function registrar_resultado(linha_veiculo, status, qtd_infra_vel, qtd_infra_rod
     document.getElementById("exibir_total").innerText = "Total de infrações: " + qtd_infra_lote;
     document.getElementById("total_vel").innerText = "Total de infrações por excesso de velocidade: " + qtd_infra_vel;
     document.getElementById("total_rod").innerText = "Total de infrações por rodízio: " + qtd_infra_rod;
+}
+
+function baixar_csv()
+{
+    //se não tiver autuações no vetor
+    if (historico_autuacoes.length == 0)
+    {
+        alert("Não há resultados para exportar. Envie um lote primeiro.");
+        return;
+    }
+
+    let cabecalho = "Placa;Velocidade;Data/Hora;Status;Motivo";
+
+    //coloco o cabecalho e junta os elementos do vetor numa string terminada em \n
+    let conteudo = "Velocidade da via;" + cfg_velocidade +
+                    "\nDigito do rodizio;" + cfg_rodizio +
+                    "\nData da geracao;" + new Date().toLocaleString("pt-BR") +
+                    "\n\n" + cabecalho + "\n" + historico_autuacoes.join("\n");
+
+    // "\uFEFF" (BOM) faz o Excel abrir os acentos corretamente
+    // blob arquivo que só existe na mem do computador
+    let blob = new Blob(["\uFEFF" + conteudo], { type: "text/csv;charset=utf-8;" });
+    // cria um endereço temporário para ele
+    let url = URL.createObjectURL(blob);
+
+    let link = document.createElement("a");
+    link.href = url;
+    link.download = "relatorio_infracoes.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
 }
 

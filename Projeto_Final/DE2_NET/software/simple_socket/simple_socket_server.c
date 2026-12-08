@@ -338,10 +338,13 @@ static alt_u32 empacotar_chars(const char *s, int len)
     return val;
 }
 
-static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz, int *qtd_infra_vel_out, int *qtd_infra_rod_out, int *qtd_infra_total_out)
+static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz, char *motivo_out, size_t motivo_sz,
+		int *qtd_infra_vel_out, int *qtd_infra_rod_out, int *qtd_infra_total_out)
 {
 	//pega só o tipo da mensagem
     char *tipo = strtok(body, ";");
+    snprintf(motivo_out, motivo_sz, "-");
+
     if (tipo == NULL)
     {
         snprintf(status_out, status_sz, "FORMATO_INVALIDO");
@@ -432,13 +435,19 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
 
         printf("[HW] status=0x%08lX vel=%d rodizio=%d\n", (unsigned long)status, infr_vel, infr_rod);
 
-		int multa_vel = status & 0x3; /* 0=sem_infra, 1=infra_moderada, 2=infra_grave */
-
 		const char *resumo_multa = "SEM MULTA";
-		if (multa_vel == 1) resumo_multa = "MULTA MODERADA";
-		else if (multa_vel == 2) resumo_multa = "MULTA GRAVE";
+		if (infr_vel == 1) resumo_multa = "MULTA MODERADA";
+		else if (infr_vel == 2) resumo_multa = "MULTA GRAVE";
+		if (infr_vel == 0 && infr_rod == 1) resumo_multa = "MULTA MODERADA";
+
+		const char *motivo = "-";          /* sem infração */
+
+		if (infr_vel != 0 && infr_rod != 0) motivo = "VELOC. E RODIZ.";
+		else if (infr_vel != 0) motivo = "VELOC.";
+		else if (infr_rod != 0) motivo = "RODIZ.";
 
 		snprintf(status_out, status_sz, "%s", resumo_multa);
+		snprintf(motivo_out, motivo_sz, "%s", motivo);
     }
     else
     {
@@ -558,14 +567,15 @@ void sss_handle_receive(SSSConn* conn)
 
 			  //variável pra retornar se esse veículo foi infrator ou não
 			  char status_hw[32];
+			  char motivo_hw[24] = "-";
 			  int total_infra_vel = 0, total_infra_rod = 0, total_infra_lote = 0;
-			  processar_mensagem_hw(body, status_hw, sizeof(status_hw),
+			  processar_mensagem_hw(body, status_hw, sizeof(status_hw), motivo_hw, sizeof(motivo_hw),
 			                        &total_infra_vel, &total_infra_rod, &total_infra_lote);
 
 			  char corpo[256];
 			  snprintf(corpo, sizeof(corpo),
-			           "{\"status\":\"%s\",\"qtd_infra_vel\":%d,\"qtd_infra_rod\":%d,\"qtd_infra_lote\":%d}",
-			           status_hw, total_infra_vel, total_infra_rod, total_infra_lote);
+			      "{\"status\":\"%s\",\"motivo\":\"%s\",\"qtd_infra_vel\":%d,\"qtd_infra_rod\":%d,\"qtd_infra_lote\":%d}",
+			      status_hw, motivo_hw, total_infra_vel, total_infra_rod, total_infra_lote);
 
 			  char resposta[512];
 			  int n = snprintf(resposta, sizeof(resposta),

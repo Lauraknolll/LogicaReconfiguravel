@@ -23,20 +23,22 @@
 
             <section id="digitar_IP">
                 <label for="IP">Digite o IP do NIOS:</label>
-                <input type="text" id="IP" placeholder="Ex: 192.168.0.1" size="10">
+                <input type="text" id="IP" value="192.168.0.101" placeholder="Ex: 192.168.0.1" size="10">
             </section>
 
             <section id="digitar_velocidade">
                 <label for="velocidade">Digite a velocidade da via:</label>
-                <input type="text" id="velocidade" placeholder="Ex: 60" size="3">
+                <input type="text" id="velocidade"  min="1" max="1023" placeholder="Ex: 60" size="3">
             </section>
 
             <section id="digitar_num_rodizio">
                 <label for="num_rodizio">Digite o dígito do rodízio:</label>
-                <input type="text" id="num_rodizio" placeholder="Ex: 1" size="1">
+                <input type="text" id="num_rodizio"  min="0" max="9" placeholder="Ex: 1" size="1">
             </section>
 
             <button type="button" onclick="processar_lote()">Enviar</button>
+
+            <h3 id="exibir_cfg_escolhida"></h3>
             
             <table>
                 <thead>
@@ -45,6 +47,7 @@
                         <th>Velocidade</th>
                         <th>Data/Hora</th>
                         <th>Status</th>
+                        <th>Motivo</th>
                     </tr>
                 </thead>
                 <tbody id="corpo_tabela">
@@ -55,6 +58,8 @@
             <h3 id="exibir_total"></h3>
             <h3 id="total_vel"></h3>
             <h3 id="total_rod"></h3>
+
+            <button type="button" id="btn_csv" onclick="baixar_csv()">Baixar CSV</button>
         </form>
     </div>
 
