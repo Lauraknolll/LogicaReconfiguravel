@@ -45,7 +45,7 @@ body {
     text-align: center;
 }
 
-#digitar_IP, #digitar_velocidade, #digitar_num_rodizio, #selecionar_csv, #corpo_tabela, #exibir_total {
+#digitar_IP, #digitar_velocidade, #digitar_num_rodizio, #selecionar_csv, #corpo_tabela, #exibir_total, #total_vel, #total_rod {
     /*background-color: #252525; *//* Exemplo: dá um fundo levemente diferente só para esse bloco */
     text-align: center;
     color:#ecdfd2;

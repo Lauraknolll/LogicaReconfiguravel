@@ -338,7 +338,7 @@ static alt_u32 empacotar_chars(const char *s, int len)
     return val;
 }
 
-static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz)
+static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz, int *qtd_infra_vel_out, int *qtd_infra_rod_out, int *qtd_infra_total_out)
 {
 	//pega só o tipo da mensagem
     char *tipo = strtok(body, ";");
@@ -390,7 +390,6 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
             if (p_len > 3)
             {
                 int start = p_len - 3;
-                int i;
                 if (start < 0) start = 0;
                 for (i = 0; i < 3 && (start + i) < p_len; i++)
                 {
@@ -399,51 +398,45 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
             }
         }
 
-        /* Garante que rodizio nao dispare por lixo em REG_3CARACTERES_PLACA_INF_WR */
-        //IOWR(USER_HW_BASE, 3, 0);
-
         //envia pra placa
+        //a velocidade do carro
         IOWR(USER_HW_BASE, 0, (alt_u32)vel_veiculo);
+        //caracteres superiores da placa
         IOWR(USER_HW_BASE, 2, empacotar_chars(sup4, 4));
+        //caracteres inferiores da placa
         IOWR(USER_HW_BASE, 3, empacotar_chars(inf3, 3));
 
         alt_u32 ts_val = data_hora ? (alt_u32)strtoul(data_hora, NULL, 10) : 0;
+        //data e hora
         IOWR(USER_HW_BASE, 4, ts_val);
 
-        printf("[DBG] vel=%lu cfg=0x%lX infplaca=0x%lX\n",
-               (unsigned long)IORD(USER_HW_BASE, 4),
-               (unsigned long)IORD(USER_HW_BASE, 5),
-               (unsigned long)IORD(USER_HW_BASE, 6));
-        printf("[DBG] id=0x%lX\n", (unsigned long)IORD(USER_HW_BASE, 7));
+        if (qtd_infra_vel_out) *qtd_infra_vel_out = 0;
+        if (qtd_infra_rod_out) *qtd_infra_rod_out = 0;
+        if (qtd_infra_total_out) *qtd_infra_total_out = 0;
 
+        //leio o status de infração
         alt_u32 status  = IORD(USER_HW_BASE, 0);    /* REG_STATUS_RD */
-        int infr_vel    = status & 0x3;             /* 0=ok, 1=moderada, 2=grave */
-        int infr_rodizio = (status >> 2) & 0x1;
+        int infr_vel   = status & 0x3;          /* 0=ok, 1=moderada, 2=grave */
+        int infr_rod   = (status >> 2) & 0x1;
 
+        //leio a quantidade de infrações por velocidade
+        if (qtd_infra_vel_out) *qtd_infra_vel_out = (int)IORD(USER_HW_BASE, 1);
+        printf("qtd infra vel %d\n", *qtd_infra_vel_out);
+        //leio a quantidade de infrações por rodizio
+        if (qtd_infra_rod_out) *qtd_infra_rod_out = (int)IORD(USER_HW_BASE, 2);
+        printf("qtd infra rod %d\n", *qtd_infra_rod_out);
+        if (qtd_infra_total_out) *qtd_infra_total_out = (int)IORD(USER_HW_BASE, 3);
+        printf("qtd infra total %d\n", *qtd_infra_total_out);
 
-        printf("[HW VEI] placa=%s | vel=%d | dt=%s\n",
-               placa ? placa : "", vel_veiculo, data_hora ? data_hora : "");
+        printf("[HW VEI] placa=%s | vel=%d | dt=%s\n", placa ? placa : "", vel_veiculo, data_hora ? data_hora : "");
 
-        printf("[HW] status=0x%08lX vel=%d rodizio=%d\n",
-               (unsigned long)status, infr_vel, infr_rodizio);
+        printf("[HW] status=0x%08lX vel=%d rodizio=%d\n", (unsigned long)status, infr_vel, infr_rod);
 
-        //snprintf(status_out, status_sz, "VEI_OK");
-        //usleep(10);
+		int multa_vel = status & 0x3; /* 0=sem_infra, 1=infra_moderada, 2=infra_grave */
 
-		/* Le REG_STATUS_RD (ADD leitura = 0) */
-		//alt_u32 status = IORD(USER_HW_BASE, 0);
-		//alt_u32 vel_lida = IORD(USER_HW_BASE, 4); /* REG_VEL_MEDIA_WR no mapa de leitura */
-		int multa_vel = status & 0x3;
-
-		const char *resumo_multa = "SEM_MULTA";
-		if (multa_vel == 1) resumo_multa = "MULTA_MODERADA";
-		else if (multa_vel == 2) resumo_multa = "MULTA_GRAVE";
-
-		//printf("[HW VEI] vel_enviada=%d | vel_lida_hw=%lu | status=0x%08lX -> %s\n",
-			   //vel_veiculo,
-			   //(unsigned long)vel_lida,
-			   //(unsigned long)status,
-			   //resumo_multa);
+		const char *resumo_multa = "SEM MULTA";
+		if (multa_vel == 1) resumo_multa = "MULTA MODERADA";
+		else if (multa_vel == 2) resumo_multa = "MULTA GRAVE";
 
 		snprintf(status_out, status_sz, "%s", resumo_multa);
     }
@@ -522,6 +515,7 @@ void sss_handle_receive(SSSConn* conn)
 
 	  if (pret > 0)
 	  {
+		  //caso ele manda um options
 		  if (method_len == 7 && strncmp(method, "OPTIONS", 7) == 0)
 		  {
 		      const char *preflight =
@@ -550,6 +544,7 @@ void sss_handle_receive(SSSConn* conn)
 		  }
 
 		  int body_recebido = buflen - pret;
+		  //recebi tudo
 		  if (body_recebido >= content_length)
 		  {
 			  char *body = (char *)conn->rx_buffer + pret;
@@ -561,30 +556,16 @@ void sss_handle_receive(SSSConn* conn)
 			  printf("BODY RECEBIDO: [%s]\n", body);
 			  printf("-------------------------------\n");
 
+			  //variável pra retornar se esse veículo foi infrator ou não
 			  char status_hw[32];
-			  processar_mensagem_hw(body, status_hw, sizeof(status_hw));
+			  int total_infra_vel = 0, total_infra_rod = 0, total_infra_lote = 0;
+			  processar_mensagem_hw(body, status_hw, sizeof(status_hw),
+			                        &total_infra_vel, &total_infra_rod, &total_infra_lote);
 
-			  // Responde um OK básico em JSON para destravar o await fetch() do seu JS
-			  /*const char *corpo =
-			      "{\"status\":\"TESTE_OK\",\"quantidade\":0,\"codigo\":\"0000\",\"carimboTempo\":\"-\"}";
-
-			  char resposta[512];
-			  int n = sprintf(resposta,
-			      "HTTP/1.1 200 OK\r\n"
-			      "Access-Control-Allow-Origin: *\r\n"
-			      "Content-Type: application/json\r\n"
-			      "Content-Length: %d\r\n"
-			      "Connection: close\r\n\r\n%s",
-			      (int)strlen(corpo), corpo);
-
-			  send(conn->fd, resposta, n, 0);
-
-			  conn->state = CLOSE;
-			  break;*/
 			  char corpo[256];
 			  snprintf(corpo, sizeof(corpo),
-			           "{\"status\":\"%s\",\"quantidade\":0,\"codigo\":\"0000\",\"carimboTempo\":\"-\"}",
-			           status_hw);
+			           "{\"status\":\"%s\",\"qtd_infra_vel\":%d,\"qtd_infra_rod\":%d,\"qtd_infra_lote\":%d}",
+			           status_hw, total_infra_vel, total_infra_rod, total_infra_lote);
 
 			  char resposta[512];
 			  int n = snprintf(resposta, sizeof(resposta),
@@ -607,41 +588,6 @@ void sss_handle_receive(SSSConn* conn)
 		  break;
 	  }
   }
-
-    //if(lf_addr)
-    //{
-      /* go off and do whatever the user wanted us to do */
-      //sss_exec_command(conn);
-    //}
-    /* No newline received? Then ask the socket for data */
-    //else
-    //{
-      //rx_code = recv(conn->fd, conn->rx_wr_pos,
-        //SSS_RX_BUF_SIZE - (conn->rx_wr_pos - conn->rx_buffer) -1, 0);
-          
-     //if(rx_code > 0)
-      //{
-        //conn->rx_wr_pos += rx_code;
-        
-        /* Zero terminate so we can use string functions */
-        //*(conn->rx_wr_pos+1) = 0;
-      //}
-    //}
-
-    /* 
-     * When the quit command is received, update our connection state so that
-     * we can exit the while() loop and close the connection
-     */
-    //conn->state = conn->close ? CLOSE : READY;
-
-    /* Manage buffer */
-    //data_used = conn->rx_rd_pos - conn->rx_buffer;
-    //memmove(conn->rx_buffer, conn->rx_rd_pos,
-       //conn->rx_wr_pos - conn->rx_rd_pos);
-    //conn->rx_rd_pos = conn->rx_buffer;
-    //conn->rx_wr_pos -= data_used;
-    //memset(conn->rx_wr_pos, 0, data_used);
-  //}
 
   printf("[sss_handle_receive] closing connection\n");
   close(conn->fd);

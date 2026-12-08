@@ -2,8 +2,8 @@
 <sch:Settings xmlns:sch="http://www.altera.com/embeddedsw/bsp/schema">
         <BspType>ucosii</BspType>
         <BspVersion>default</BspVersion>
-        <BspGeneratedTimeStamp>08/12/2026 15:11:05</BspGeneratedTimeStamp>
-        <BspGeneratedUnixTimeStamp>1796749865679</BspGeneratedUnixTimeStamp>
+        <BspGeneratedTimeStamp>08/12/2026 18:47:28</BspGeneratedTimeStamp>
+        <BspGeneratedUnixTimeStamp>1796762848774</BspGeneratedUnixTimeStamp>
         <BspGeneratedLocation>C:\Users\laura\Documents\Logica\Projeto_Final\DE2_NET\software\simple_socket_bsp</BspGeneratedLocation>
         <BspSettingsFile>settings.bsp</BspSettingsFile>
         <SopcDesignFile>C:\Users\laura\Documents\Logica\Projeto_Final\DE2_NET\system_0.sopcinfo</SopcDesignFile>

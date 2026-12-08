@@ -32,9 +32,7 @@ architecture a_USER_HW of USER_HW is
 	vel_media  <= unsigned(REG_VEL_VIA_CARACTERE_RODIZIO_WR(9 downto 0));
 	vel_medida <= unsigned(REG_VEL_MEDIA_WR(9 downto 0));
 
-	-- NOVO: bits altos do status zerados (antes ficavam sem driver)
 	REG_STATUS_RD(31 downto 3) <= (others => '0');
-
 	REG_STATUS_RD(1 downto 0) <=
 		"00" when vel_medida <= vel_media else
 		"01" when (vel_medida * to_unsigned(5, 3)) <= (vel_media * to_unsigned(6, 3)) else
@@ -50,7 +48,6 @@ architecture a_USER_HW of USER_HW is
 			REG_4CARACTERES_PLACA_SUP_WR     <= (others => '0');
 			REG_3CARACTERES_PLACA_INF_WR     <= (others => '0');
 			REG_CARIMBO_TEMPO_WR             <= (others => '0');
-			-- NOVO: reset dos contadores
 			REG_QTD_INFRACAO_VEL_RD          <= (others => '0');
 			REG_QTD_INFRACAO_RODIZIO_RD      <= (others => '0');
 			REG_QTD_INFRACAO_RD              <= (others => '0');
@@ -58,19 +55,25 @@ architecture a_USER_HW of USER_HW is
 			if CS = '1' and ESCREVER = '1' then
 				case ADD is 
 					when "000" => REG_VEL_MEDIA_WR <= DADO_ESCRITA;
-					when "001" => REG_VEL_VIA_CARACTERE_RODIZIO_WR <= DADO_ESCRITA;
+					when "001" => 
+						REG_VEL_VIA_CARACTERE_RODIZIO_WR <= DADO_ESCRITA;
+						REG_QTD_INFRACAO_VEL_RD          <= (others => '0');
+						REG_QTD_INFRACAO_RODIZIO_RD      <= (others => '0');
+						REG_QTD_INFRACAO_RD              <= (others => '0');
 					when "010" => REG_4CARACTERES_PLACA_SUP_WR <= DADO_ESCRITA;
 					when "011" => REG_3CARACTERES_PLACA_INF_WR <= DADO_ESCRITA;
 					when "100" =>
 						REG_CARIMBO_TEMPO_WR <= DADO_ESCRITA;
-						-- NOVO: conta infrações quando o veículo termina de ser enviado
-						if REG_STATUS_RD(1 downto 0) /= "00" then
+						-- teve infração por velocidade
+						if vel_medida > vel_media then
 							REG_QTD_INFRACAO_VEL_RD <= std_logic_vector(unsigned(REG_QTD_INFRACAO_VEL_RD) + 1);
 						end if;
-						if REG_STATUS_RD(2) = '1' then
+						-- teve infração por rodízio
+						if caractere_rodizio = unsigned(REG_3CARACTERES_PLACA_INF_WR(3 downto 0)) then
 							REG_QTD_INFRACAO_RODIZIO_RD <= std_logic_vector(unsigned(REG_QTD_INFRACAO_RODIZIO_RD) + 1);
 						end if;
-						if REG_STATUS_RD(1 downto 0) /= "00" or REG_STATUS_RD(2) = '1' then
+						-- teve infração nesse veículo
+						if (vel_medida > vel_media) or (caractere_rodizio = unsigned(REG_3CARACTERES_PLACA_INF_WR(3 downto 0))) then
 							REG_QTD_INFRACAO_RD <= std_logic_vector(unsigned(REG_QTD_INFRACAO_RD) + 1);
 						end if;
 					when others => null;
@@ -79,18 +82,16 @@ architecture a_USER_HW of USER_HW is
 		end if;
 	end process;
 		
-	-- NOVO: leitura de depuração nos endereços 4 a 7
 	dado_leitura0 <= REG_STATUS_RD                    when ADD = "000" else
 	                 REG_QTD_INFRACAO_VEL_RD          when ADD = "001" else
 	                 REG_QTD_INFRACAO_RODIZIO_RD      when ADD = "010" else
 	                 REG_QTD_INFRACAO_RD              when ADD = "011" else
-	                 REG_VEL_MEDIA_WR                 when ADD = "100" else
-	                 REG_VEL_VIA_CARACTERE_RODIZIO_WR when ADD = "101" else
-	                 REG_3CARACTERES_PLACA_INF_WR     when ADD = "110" else
-	                 x"DEADBEEF"                      when ADD = "111" else
+	                 --REG_VEL_MEDIA_WR                 when ADD = "100" else
+	                 --REG_VEL_VIA_CARACTERE_RODIZIO_WR when ADD = "101" else
+	                 --REG_3CARACTERES_PLACA_INF_WR     when ADD = "110" else
+	                 --x"DEADBEEF"                      when ADD = "111" else
 	                 (others => '0');
 
-	-- NOVO: sem 'Z' dentro do componente Qsys
 	DADO_LEITURA <= dado_leitura0;
 
 end architecture a_USER_HW;

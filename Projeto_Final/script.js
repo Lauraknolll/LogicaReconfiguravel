@@ -1,6 +1,5 @@
 let MODO_SIMULACAO = false;
 let historico_autuacoes = [];
-let total_infracoes = 0;
 
 async function enviar_configuracao(ip) 
 {
@@ -75,6 +74,7 @@ async function enviar_veiculos(ip, linha_veiculo)
         });
     
         let autuacao = await resposta.json();
+        console.log("Resposta do servidor:", autuacao);
         return autuacao;
     }
     catch (erro) 
@@ -119,9 +119,8 @@ function processar_lote()
 
             console.log("Enviando linha " + i + ":" + linha_atual);
 
-            const { status, quantidade, codigo, carimboTempo } = await enviar_veiculos(ip, linha_atual);
-            total_infracoes = total_infracoes + 1;
-            registrar_resultado(linha_atual, status);
+            const { status, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote } = await enviar_veiculos(ip, linha_atual);
+            registrar_resultado(linha_atual, status, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote);
         }
 
         console.log("Leitura do arquivo concluída!");
@@ -131,9 +130,9 @@ function processar_lote()
     leitor.readAsText(arquivo);
 }
 
-function registrar_resultado(linha_veiculo, resposta)
+function registrar_resultado(linha_veiculo, status, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote)
 {
-    historico_autuacoes.push(linha_veiculo + ";" + resposta);
+    historico_autuacoes.push(linha_veiculo + ";" + status);
 
     let partes = linha_veiculo.split(";");
     let placa = partes[0];
@@ -147,11 +146,13 @@ function registrar_resultado(linha_veiculo, resposta)
         "<td>" + placa + "</td>" +
         "<td>" + velocidade + "</td>" +
         "<td>" + data_hora + "</td>" +
-        "<td>" + resposta + "</td>";
+        "<td>" + status + "</td>";
 
     // Pendura a linha na tela imediatamente
     tbody.appendChild(nova_linha);
 
-    document.getElementById("exibir_total").innerText = "Total de infrações: " + total_infracoes;
+    document.getElementById("exibir_total").innerText = "Total de infrações: " + qtd_infra_lote;
+    document.getElementById("total_vel").innerText = "Total de infrações por excesso de velocidade: " + qtd_infra_vel;
+    document.getElementById("total_rod").innerText = "Total de infrações por rodízio: " + qtd_infra_rod;
 }
 
