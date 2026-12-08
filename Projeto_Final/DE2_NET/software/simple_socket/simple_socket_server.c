@@ -399,22 +399,57 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
             }
         }
 
+        /* Garante que rodizio nao dispare por lixo em REG_3CARACTERES_PLACA_INF_WR */
+        //IOWR(USER_HW_BASE, 3, 0);
+
         //envia pra placa
         IOWR(USER_HW_BASE, 0, (alt_u32)vel_veiculo);
         IOWR(USER_HW_BASE, 2, empacotar_chars(sup4, 4));
         IOWR(USER_HW_BASE, 3, empacotar_chars(inf3, 3));
 
         alt_u32 ts_val = data_hora ? (alt_u32)strtoul(data_hora, NULL, 10) : 0;
-        //IOWR(USER_HW_BASE, 4, ts_val);
+        IOWR(USER_HW_BASE, 4, ts_val);
+
+        printf("[DBG] vel=%lu cfg=0x%lX infplaca=0x%lX\n",
+               (unsigned long)IORD(USER_HW_BASE, 4),
+               (unsigned long)IORD(USER_HW_BASE, 5),
+               (unsigned long)IORD(USER_HW_BASE, 6));
+        printf("[DBG] id=0x%lX\n", (unsigned long)IORD(USER_HW_BASE, 7));
+
+        alt_u32 status  = IORD(USER_HW_BASE, 0);    /* REG_STATUS_RD */
+        int infr_vel    = status & 0x3;             /* 0=ok, 1=moderada, 2=grave */
+        int infr_rodizio = (status >> 2) & 0x1;
+
 
         printf("[HW VEI] placa=%s | vel=%d | dt=%s\n",
                placa ? placa : "", vel_veiculo, data_hora ? data_hora : "");
 
-        snprintf(status_out, status_sz, "VEI_OK");
+        printf("[HW] status=0x%08lX vel=%d rodizio=%d\n",
+               (unsigned long)status, infr_vel, infr_rodizio);
+
+        //snprintf(status_out, status_sz, "VEI_OK");
+        //usleep(10);
+
+		/* Le REG_STATUS_RD (ADD leitura = 0) */
+		//alt_u32 status = IORD(USER_HW_BASE, 0);
+		//alt_u32 vel_lida = IORD(USER_HW_BASE, 4); /* REG_VEL_MEDIA_WR no mapa de leitura */
+		int multa_vel = status & 0x3;
+
+		const char *resumo_multa = "SEM_MULTA";
+		if (multa_vel == 1) resumo_multa = "MULTA_MODERADA";
+		else if (multa_vel == 2) resumo_multa = "MULTA_GRAVE";
+
+		//printf("[HW VEI] vel_enviada=%d | vel_lida_hw=%lu | status=0x%08lX -> %s\n",
+			   //vel_veiculo,
+			   //(unsigned long)vel_lida,
+			   //(unsigned long)status,
+			   //resumo_multa);
+
+		snprintf(status_out, status_sz, "%s", resumo_multa);
     }
     else
     {
-        snprintf(status_out, status_sz, "COMANDO_DESCONHECIDO");
+    	snprintf(status_out, status_sz, "COMANDO_DESCONHECIDO");
     }
 }
 /*

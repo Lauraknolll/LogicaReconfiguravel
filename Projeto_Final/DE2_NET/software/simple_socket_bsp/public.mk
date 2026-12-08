@@ -156,9 +156,9 @@ SOPC_SYSID_FLAG += --sidp=0x1a82110
 ELF_PATCH_FLAG  += --sidp 0x1a82110
 
 # The SOPC Timestamp 
-# setting SOPC_TIMESTAMP is 1796677750
-SOPC_SYSID_FLAG += --timestamp=1796677750
-ELF_PATCH_FLAG  += --timestamp 1796677750
+# setting SOPC_TIMESTAMP is 1796744059
+SOPC_SYSID_FLAG += --timestamp=1796744059
+ELF_PATCH_FLAG  += --timestamp 1796744059
 
 # Enable JTAG UART driver to recover when host is inactive causing buffer to 
 # full without returning error. Printf will not fail with this recovery. none 
