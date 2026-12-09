@@ -86,7 +86,11 @@ architecture a_USER_HW of USER_HW is
 							REG_QTD_INFRACAO_RODIZIO_RD <= std_logic_vector(unsigned(REG_QTD_INFRACAO_RODIZIO_RD) + 1);
 						end if;
 						-- teve infração nesse veículo
-						if (vel_medida > vel_media) or (caractere_rodizio = unsigned(REG_3CARACTERES_PLACA_INF_WR(3 downto 0))) then
+						-- teve duas infrações
+						if (vel_medida > vel_media) AND (caractere_rodizio = unsigned(REG_3CARACTERES_PLACA_INF_WR(3 downto 0))) then
+							REG_QTD_INFRACAO_RD <= std_logic_vector(unsigned(REG_QTD_INFRACAO_RD) + 2);
+						-- teve uma só
+						elsif (vel_medida > vel_media) OR (caractere_rodizio = unsigned(REG_3CARACTERES_PLACA_INF_WR(3 downto 0))) then
 							REG_QTD_INFRACAO_RD <= std_logic_vector(unsigned(REG_QTD_INFRACAO_RD) + 1);
 						end if;
 					when others => null;

@@ -352,10 +352,10 @@ static void leds_mostrar_veiculo(int infr_vel, int infr_rod)
 	}
 	else
 	{
-		if(infr_vel == 0 && infr_rod == 1) vermelho |= 0x0003; //acende só 2 pq é moderada
-		if(infr_vel == 1 ) vermelho |= 0x00003; //acende só 2 leds pq é moderada
-		if(infr_vel == 2) vermelho |= 0x000FF; //acende 8 leds pq é grave
-	    if(infr_vel != 0 && infr_rod == 1) vermelho |= 0x3FFFF; //acende todos
+		if(infr_rod == 1) vermelho |= 0x0000F; //acende só 2 pq é moderada
+		if(infr_vel == 1 ) vermelho |= 0x0000F; //acende só 2 leds pq é moderada
+		if(infr_vel == 2) vermelho |= 0x3FFFF; //acende 8 leds pq é grave
+	    //if(infr_vel != 0 && infr_rod == 1) vermelho |= 0x3FFFF; //acende todos
 	}
 
     IOWR_ALTERA_AVALON_PIO_DATA(LED_GREEN_BASE, verde);
@@ -378,16 +378,20 @@ static alt_u32 empacotar_chars(const char *s, int len)
     return val;
 }
 
-static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz, char *motivo_out, size_t motivo_sz,
+static void processar_mensagem_hw(char *body, char *status_out1, size_t status_sz1, char *status_out2, size_t status_sz2, char *motivo_out1, size_t motivo_sz1,char *motivo_out2, size_t motivo_sz2,
 		char *horario_pico_out, size_t horario_pico_sz, int *qtd_infra_vel_out, int *qtd_infra_rod_out, int *qtd_infra_total_out)
 {
 	//pega só o tipo da mensagem
     char *tipo = strtok(body, ";");
-    snprintf(motivo_out, motivo_sz, "-");
+    snprintf(motivo_out1, motivo_sz1, "-");
+    snprintf(motivo_out2, motivo_sz2, "-");
+    snprintf(status_out1, status_sz1, "-");
+    snprintf(status_out2, status_sz2, "SEM MULTA");
+    snprintf(horario_pico_out, horario_pico_sz, "-");
 
     if (tipo == NULL)
     {
-        snprintf(status_out, status_sz, "FORMATO_INVALIDO");
+        snprintf(status_out1, status_sz1, "FORMATO_INVALIDO");
         return;
     }
 
@@ -408,7 +412,7 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
         IOWR(USER_HW_BASE, 1, cfg);
 
         printf("[HW CFG] vel_via=%d | rodizio=%d\n", vel_cfg, rod_dig);
-        snprintf(status_out, status_sz, "CFG_OK");
+        snprintf(status_out1, status_sz1, "CFG_OK");
     }
     // se for veiculo
     else if (strcmp(tipo, "VEI") == 0)
@@ -495,27 +499,32 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
 
         printf("[HW] status=0x%08lX vel=%d rodizio=%d\n", (unsigned long)status, infr_vel, infr_rod);
 
-		const char *resumo_multa = "SEM MULTA";
-		if (infr_vel == 1) resumo_multa = "MULTA MODERADA";
-		else if (infr_vel == 2) resumo_multa = "MULTA GRAVE";
-		if (infr_vel == 0 && infr_rod == 1) resumo_multa = "MULTA MODERADA";
+		const char *resumo_multa1 = "SEM MULTA";
+		const char *resumo_multa2 = "SEM MULTA";
+		if (infr_vel == 1) resumo_multa1 = "MULTA MODERADA";
+		else if (infr_vel == 2) resumo_multa1 = "MULTA GRAVE";
+		if (infr_rod == 1) resumo_multa2 = "MULTA MODERADA";
 
-		lcd_mostrar_veiculo(placa, vel_veiculo, resumo_multa);
-		leds_mostrar_veiculo(infr_vel, infr_rod);
+		lcd_mostrar_veiculo(placa, vel_veiculo, resumo_multa1);
+		leds_mostrar_veiculo(infr_vel, 0);
+		if (infr_rod == '1' && infr_vel == '0') lcd_mostrar_veiculo(placa, vel_veiculo, resumo_multa2);
+		if (infr_rod == '1' && infr_vel == '0') leds_mostrar_veiculo(0, infr_rod);
 
-		const char *motivo = "-";          /* sem infração */
+		const char *motivo1 = "-";          /* sem infração */
+		const char *motivo2 = "-";
 
-		if (infr_vel != 0 && infr_rod != 0) motivo = "VELOC. E RODIZ.";
-		else if (infr_vel != 0) motivo = "VELOC.";
-		else if (infr_rod != 0) motivo = "RODIZ.";
+		if (infr_vel != 0) motivo1 = "VELOCIDADE";
+		if (infr_rod != 0) motivo2 = "RODIZIO";
 
-		snprintf(status_out, status_sz, "%s", resumo_multa);
-		snprintf(motivo_out, motivo_sz, "%s", motivo);
+		snprintf(status_out1, status_sz1, "%s", resumo_multa1);
+		snprintf(status_out2, status_sz2, "%s", resumo_multa2);
+		snprintf(motivo_out1, motivo_sz1, "%s", motivo1);
+		snprintf(motivo_out2, motivo_sz2, "%s", motivo2);
 		snprintf(horario_pico_out, horario_pico_sz, "%s", pico);
     }
     else
     {
-    	snprintf(status_out, status_sz, "COMANDO_DESCONHECIDO");
+    	snprintf(status_out1, status_sz1, "COMANDO_DESCONHECIDO");
     }
 }
 /*
@@ -630,19 +639,21 @@ void sss_handle_receive(SSSConn* conn)
 			  printf("-------------------------------\n");
 
 			  //variável pra retornar se esse veículo foi infrator ou não
-			  char status_hw[32];
-			  char motivo_hw[24] = "-";
+			  char status_hw1[32];
+			  char status_hw2[32];
+			  char motivo_hw1[24] = "-";
+			  char motivo_hw2[24] = "-";
 			  char horario_pico[5];
 			  int total_infra_vel = 0, total_infra_rod = 0, total_infra_lote = 0;
-			  processar_mensagem_hw(body, status_hw, sizeof(status_hw), motivo_hw, sizeof(motivo_hw),
+			  processar_mensagem_hw(body, status_hw1, sizeof(status_hw1), status_hw2, sizeof(status_hw2), motivo_hw1, sizeof(motivo_hw1), motivo_hw2, sizeof(motivo_hw2),
 			                        horario_pico, sizeof(horario_pico), &total_infra_vel, &total_infra_rod, &total_infra_lote);
 
-			  char corpo[256];
+			  char corpo[512];
 			  snprintf(corpo, sizeof(corpo),
-			      "{\"status\":\"%s\",\"motivo\":\"%s\",\"qtd_infra_vel\":%d,\"qtd_infra_rod\":%d,\"qtd_infra_lote\":%d,\"pico\":\"%s\"}",
-			      status_hw, motivo_hw, total_infra_vel, total_infra_rod, total_infra_lote, horario_pico);
+			      "{\"status1\":\"%s\",\"motivo1\":\"%s\",\"status2\":\"%s\",\"motivo2\":\"%s\",\"qtd_infra_vel\":%d,\"qtd_infra_rod\":%d,\"qtd_infra_lote\":%d,\"pico\":\"%s\"}",
+			      status_hw1, motivo_hw1, status_hw2, motivo_hw2, total_infra_vel, total_infra_rod, total_infra_lote, horario_pico);
 
-			  char resposta[512];
+			  char resposta[768];
 			  int n = snprintf(resposta, sizeof(resposta),
 			                   "HTTP/1.1 200 OK\r\n"
 			                   "Access-Control-Allow-Origin: *\r\n"

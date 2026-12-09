@@ -140,7 +140,7 @@ function processar_lote()
 
             const r = await enviar_veiculos(ip, linha_atual);
             if (!r) { console.log("Resposta inválida, interrompendo."); break; }
-            registrar_resultado(linha_atual, r.status, r.motivo, r.qtd_infra_vel, r.qtd_infra_rod, r.qtd_infra_lote, r.pico);
+            registrar_resultado(linha_atual, r.status1, r.motivo1, r.status2, r.motivo2, r.qtd_infra_vel, r.qtd_infra_rod, r.qtd_infra_lote, r.pico);
             await pausa(2000);   // 2 segundos por veículo
         }
 
@@ -151,11 +151,11 @@ function processar_lote()
     leitor.readAsText(arquivo);
 }
 
-function registrar_resultado(linha_veiculo, status, motivo, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote, pico)
+function registrar_resultado(linha_veiculo, status1, motivo1, status2, motivo2, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote, pico)
 {
     document.getElementById("exibir_cfg_escolhida").innerHTML = "Velocidade da via: " + cfg_velocidade + " km/h | Dígito do rodízio: " + cfg_rodizio;
 
-    historico_autuacoes.push(linha_veiculo + ";" + status + ";" + motivo);
+    //historico_autuacoes.push(linha_veiculo + ";" + status + ";" + motivo);
 
     let partes = linha_veiculo.split(";");
     let placa = partes[0];
@@ -163,18 +163,28 @@ function registrar_resultado(linha_veiculo, status, motivo, qtd_infra_vel, qtd_i
     let data_hora = partes[2];
 
     let tbody = document.getElementById("corpo_tabela");
-    let nova_linha = document.createElement("tr");
 
-    nova_linha.innerHTML = 
-        "<td>" + placa + "</td>" +
-        "<td>" + velocidade + "</td>" +
-        "<td>" + data_hora + "</td>" +
-        "<td>" + status + "</td>" +
-        "<td>" + motivo + "</td>" +
-        "<td>" + pico + "</td>";
+    function adicionar_linha(status, motivo) 
+    {
+        let nova_linha = document.createElement("tr");
+        nova_linha.innerHTML = 
+            "<td>" + placa + "</td>" +
+            "<td>" + velocidade + "</td>" +
+            "<td>" + data_hora + "</td>" +
+            "<td>" + status + "</td>" +
+            "<td>" + motivo + "</td>" +
+            "<td>" + pico + "</td>";
 
-    // Pendura a linha na tela imediatamente
-    tbody.appendChild(nova_linha);
+        // Pendura a linha na tela imediatamente
+        tbody.appendChild(nova_linha);
+
+        historico_autuacoes.push(linha_veiculo + ";" + status + ";" + motivo);
+    }
+
+    adicionar_linha(status1, motivo1);
+
+    if (status2 != "SEM MULTA")
+        adicionar_linha(status2, motivo2);
 
     document.getElementById("exibir_total").innerText = "Total de infrações: " + qtd_infra_lote;
     document.getElementById("total_vel").innerText = "Total de infrações por excesso de velocidade: " + qtd_infra_vel;
