@@ -9,9 +9,9 @@
  </systemtable>
  <clocktable>
   <columns>
-   <clockname preferredWidth="440" />
-   <clocksource preferredWidth="439" />
-   <frequency preferredWidth="421" />
+   <clockname preferredWidth="435" />
+   <clocksource preferredWidth="434" />
+   <frequency preferredWidth="417" />
   </columns>
  </clocktable>
  <library expandedCategories="Library,Project" />

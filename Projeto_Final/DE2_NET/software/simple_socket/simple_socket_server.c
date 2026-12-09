@@ -45,6 +45,8 @@
 #include "basic_io.h"
 
 #include "picohttpparser.h"
+#include "LCD.h"
+#include "altera_avalon_pio_regs.h"
 
 #ifndef USER_HW_BASE
 #define USER_HW_BASE USER_HW_0_BASE
@@ -322,6 +324,44 @@ void sss_exec_command(SSSConn* conn)
   
   return;
 }
+//função pra mostrar as coisas no lcd
+static void lcd_mostrar_veiculo(const char *placa, int vel, const char *status)
+{
+	//linha 1 com 16 caracteres de tamanho e linha 2 com 16 caracteres de tamanho último \0
+	char l1[17], l2[17];
+
+	snprintf(l1, sizeof(l1), "%-7.7s %3d km/h", placa ? placa : "", vel);
+	snprintf(l2, sizeof(l2), "%-16.16s0", status);
+
+	LCD_Clear();
+	LCD_Line1();
+	LCD_Show_Text(l1);
+	LCD_Line2();
+	LCD_Show_Text(l2);
+
+}
+
+static void leds_mostrar_veiculo(int infr_vel, int infr_rod)
+{
+	alt_u32 verde = 0;
+	alt_u32 vermelho =0;
+
+	if(infr_vel == 0 && infr_rod == 0)
+	{
+		verde = 0xFF;           /* tudo ok: 9 verdes */
+	}
+	else
+	{
+		if(infr_vel == 0 && infr_rod == 1) vermelho |= 0x0003; //acende só 2 pq é moderada
+		if(infr_vel == 1 ) vermelho |= 0x00003; //acende só 2 leds pq é moderada
+		if(infr_vel == 2) vermelho |= 0x000FF; //acende 8 leds pq é grave
+	    if(infr_vel != 0 && infr_rod == 1) vermelho |= 0x3FFFF; //acende todos
+	}
+
+    IOWR_ALTERA_AVALON_PIO_DATA(LED_GREEN_BASE, verde);
+    IOWR_ALTERA_AVALON_PIO_DATA(LED_RED_BASE, vermelho);
+}
+
 //funções para processar as mensagens que recebe do navegador
 
 static alt_u32 empacotar_chars(const char *s, int len)
@@ -339,7 +379,7 @@ static alt_u32 empacotar_chars(const char *s, int len)
 }
 
 static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz, char *motivo_out, size_t motivo_sz,
-		int *qtd_infra_vel_out, int *qtd_infra_rod_out, int *qtd_infra_total_out)
+		char *horario_pico_out, size_t horario_pico_sz, int *qtd_infra_vel_out, int *qtd_infra_rod_out, int *qtd_infra_total_out)
 {
 	//pega só o tipo da mensagem
     char *tipo = strtok(body, ";");
@@ -377,6 +417,21 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
         char *placa     = strtok(NULL, ";");
         char *vel_str   = strtok(NULL, ";");
         char *data_hora = strtok(NULL, ";\r\n");
+        int seg_dia = 0;
+
+        const char *hora_str = NULL;
+        if (data_hora)
+        {
+            char *espaco = strchr(data_hora, ' ');
+            if (espaco) {
+                hora_str = espaco + 1; /* aponta direto para "07:45:10" */
+            }
+            int hora = 0, minutos = 0, segundos = 0;
+            if (sscanf(hora_str, "%d:%d:%d", &hora, &minutos, &segundos) == 3)
+            {
+            	if (hora >= 0 && hora < 24 && minutos >= 0 && minutos < 60 && segundos >= 0 && segundos < 60) seg_dia = (hora * 3600) + (minutos * 60) + segundos;
+            }
+        }
 
         int vel_veiculo = vel_str ? atoi(vel_str) : 0;
 
@@ -409,9 +464,9 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
         //caracteres inferiores da placa
         IOWR(USER_HW_BASE, 3, empacotar_chars(inf3, 3));
 
-        alt_u32 ts_val = data_hora ? (alt_u32)strtoul(data_hora, NULL, 10) : 0;
+        //alt_u32 ts_val = data_hora ? (alt_u32)strtoul(data_hora, NULL, 10) : 0;
         //data e hora
-        IOWR(USER_HW_BASE, 4, ts_val);
+        IOWR(USER_HW_BASE, 4, seg_dia);
 
         if (qtd_infra_vel_out) *qtd_infra_vel_out = 0;
         if (qtd_infra_rod_out) *qtd_infra_rod_out = 0;
@@ -421,6 +476,11 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
         alt_u32 status  = IORD(USER_HW_BASE, 0);    /* REG_STATUS_RD */
         int infr_vel   = status & 0x3;          /* 0=ok, 1=moderada, 2=grave */
         int infr_rod   = (status >> 2) & 0x1;
+        int horario_pico = (status >> 3)& 0x1;
+
+        const char *pico;
+        if(horario_pico) pico = "SIM";
+        else pico = "NAO";
 
         //leio a quantidade de infrações por velocidade
         if (qtd_infra_vel_out) *qtd_infra_vel_out = (int)IORD(USER_HW_BASE, 1);
@@ -440,6 +500,9 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
 		else if (infr_vel == 2) resumo_multa = "MULTA GRAVE";
 		if (infr_vel == 0 && infr_rod == 1) resumo_multa = "MULTA MODERADA";
 
+		lcd_mostrar_veiculo(placa, vel_veiculo, resumo_multa);
+		leds_mostrar_veiculo(infr_vel, infr_rod);
+
 		const char *motivo = "-";          /* sem infração */
 
 		if (infr_vel != 0 && infr_rod != 0) motivo = "VELOC. E RODIZ.";
@@ -448,6 +511,7 @@ static void processar_mensagem_hw(char *body, char *status_out, size_t status_sz
 
 		snprintf(status_out, status_sz, "%s", resumo_multa);
 		snprintf(motivo_out, motivo_sz, "%s", motivo);
+		snprintf(horario_pico_out, horario_pico_sz, "%s", pico);
     }
     else
     {
@@ -568,14 +632,15 @@ void sss_handle_receive(SSSConn* conn)
 			  //variável pra retornar se esse veículo foi infrator ou não
 			  char status_hw[32];
 			  char motivo_hw[24] = "-";
+			  char horario_pico[5];
 			  int total_infra_vel = 0, total_infra_rod = 0, total_infra_lote = 0;
 			  processar_mensagem_hw(body, status_hw, sizeof(status_hw), motivo_hw, sizeof(motivo_hw),
-			                        &total_infra_vel, &total_infra_rod, &total_infra_lote);
+			                        horario_pico, sizeof(horario_pico), &total_infra_vel, &total_infra_rod, &total_infra_lote);
 
 			  char corpo[256];
 			  snprintf(corpo, sizeof(corpo),
-			      "{\"status\":\"%s\",\"motivo\":\"%s\",\"qtd_infra_vel\":%d,\"qtd_infra_rod\":%d,\"qtd_infra_lote\":%d}",
-			      status_hw, motivo_hw, total_infra_vel, total_infra_rod, total_infra_lote);
+			      "{\"status\":\"%s\",\"motivo\":\"%s\",\"qtd_infra_vel\":%d,\"qtd_infra_rod\":%d,\"qtd_infra_lote\":%d,\"pico\":\"%s\"}",
+			      status_hw, motivo_hw, total_infra_vel, total_infra_rod, total_infra_lote, horario_pico);
 
 			  char resposta[512];
 			  int n = snprintf(resposta, sizeof(resposta),

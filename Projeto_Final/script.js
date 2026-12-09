@@ -140,7 +140,7 @@ function processar_lote()
 
             const r = await enviar_veiculos(ip, linha_atual);
             if (!r) { console.log("Resposta inválida, interrompendo."); break; }
-            registrar_resultado(linha_atual, r.status, r.motivo, r.qtd_infra_vel, r.qtd_infra_rod, r.qtd_infra_lote);
+            registrar_resultado(linha_atual, r.status, r.motivo, r.qtd_infra_vel, r.qtd_infra_rod, r.qtd_infra_lote, r.pico);
             await pausa(2000);   // 2 segundos por veículo
         }
 
@@ -151,7 +151,7 @@ function processar_lote()
     leitor.readAsText(arquivo);
 }
 
-function registrar_resultado(linha_veiculo, status, motivo, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote)
+function registrar_resultado(linha_veiculo, status, motivo, qtd_infra_vel, qtd_infra_rod, qtd_infra_lote, pico)
 {
     document.getElementById("exibir_cfg_escolhida").innerHTML = "Velocidade da via: " + cfg_velocidade + " km/h | Dígito do rodízio: " + cfg_rodizio;
 
@@ -170,7 +170,8 @@ function registrar_resultado(linha_veiculo, status, motivo, qtd_infra_vel, qtd_i
         "<td>" + velocidade + "</td>" +
         "<td>" + data_hora + "</td>" +
         "<td>" + status + "</td>" +
-        "<td>" + motivo + "</td>";
+        "<td>" + motivo + "</td>" +
+        "<td>" + pico + "</td>";
 
     // Pendura a linha na tela imediatamente
     tbody.appendChild(nova_linha);

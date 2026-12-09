@@ -26,19 +26,32 @@ architecture a_USER_HW of USER_HW is
 	signal vel_medida	: unsigned(9 downto 0);
 	signal caractere_rodizio : unsigned(3 downto 0);
 
+	signal pico_inf_manha : integer := 25200;
+	signal pico_sup_manha : integer := 36000;
+	signal pico_inf_meio_dia : integer := 43200;
+	signal pico_sup_meio_dia : integer := 46800;
+	signal pico_inf_tarde : integer := 61200;
+	signal pico_sup_tarde : integer := 72000;
+
 	begin
 
 	caractere_rodizio <= unsigned(REG_VEL_VIA_CARACTERE_RODIZIO_WR(13 downto 10));
 	vel_media  <= unsigned(REG_VEL_VIA_CARACTERE_RODIZIO_WR(9 downto 0));
 	vel_medida <= unsigned(REG_VEL_MEDIA_WR(9 downto 0));
 
-	REG_STATUS_RD(31 downto 3) <= (others => '0');
+	REG_STATUS_RD(31 downto 4) <= (others => '0');
 	REG_STATUS_RD(1 downto 0) <=
 		"00" when vel_medida <= vel_media else
 		"01" when (vel_medida * to_unsigned(5, 3)) <= (vel_media * to_unsigned(6, 3)) else
 		"10"; 
 
 	REG_STATUS_RD(2) <= '1' WHEN caractere_rodizio = unsigned(REG_3CARACTERES_PLACA_INF_WR(3 downto 0)) else '0';
+
+
+	REG_STATUS_RD(3) <= '1' WHEN (unsigned(REG_CARIMBO_TEMPO_WR) >= pico_inf_manha    AND unsigned(REG_CARIMBO_TEMPO_WR) <= pico_sup_manha)    OR
+	                             (unsigned(REG_CARIMBO_TEMPO_WR) >= pico_inf_meio_dia AND unsigned(REG_CARIMBO_TEMPO_WR) <= pico_sup_meio_dia) OR
+	                             (unsigned(REG_CARIMBO_TEMPO_WR) >= pico_inf_tarde    AND unsigned(REG_CARIMBO_TEMPO_WR) <= pico_sup_tarde)    else '0';
+
 		
 	main_proc: process(CLK, RST)
 	begin

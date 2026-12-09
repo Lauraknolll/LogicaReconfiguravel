@@ -4,7 +4,7 @@
  * Machine generated for CPU 'cpu_0' in SOPC Builder design 'system_0'
  * SOPC Builder design path: C:/Users/laura/Documents/Logica/Projeto_Final/DE2_NET/system_0.sopcinfo
  *
- * Generated: Tue Dec 08 19:26:26 BRST 2026
+ * Generated: Wed Dec 09 10:45:23 BRST 2026
  */
 
 /*
@@ -619,7 +619,7 @@
 #define SYSID_QSYS_0_IRQ_INTERRUPT_CONTROLLER_ID -1
 #define SYSID_QSYS_0_NAME "/dev/sysid_qsys_0"
 #define SYSID_QSYS_0_SPAN 8
-#define SYSID_QSYS_0_TIMESTAMP 1796765028
+#define SYSID_QSYS_0_TIMESTAMP 1796820123
 #define SYSID_QSYS_0_TYPE "altera_avalon_sysid_qsys"
 
 

@@ -34,7 +34,8 @@ obj/default/simple_socket_server.o: simple_socket_server.c \
   ../simple_socket_bsp//iniche/src/h/tcpport.h \
   ../simple_socket_bsp//HAL/inc/io.h \
   ../simple_socket_bsp//HAL/inc/alt_types.h ../simple_socket_bsp/system.h \
-  basic_io.h ../simple_socket_bsp//HAL/inc/sys/alt_irq.h picohttpparser.h
+  basic_io.h ../simple_socket_bsp//HAL/inc/sys/alt_irq.h picohttpparser.h \
+  LCD.h ../simple_socket_bsp//drivers/inc/altera_avalon_pio_regs.h
 
 ../simple_socket_bsp//HAL/inc/includes.h:
 
@@ -123,3 +124,7 @@ basic_io.h:
 ../simple_socket_bsp//HAL/inc/sys/alt_irq.h:
 
 picohttpparser.h:
+
+LCD.h:
+
+../simple_socket_bsp//drivers/inc/altera_avalon_pio_regs.h:

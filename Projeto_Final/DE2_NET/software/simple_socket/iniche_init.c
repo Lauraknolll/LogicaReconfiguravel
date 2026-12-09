@@ -125,7 +125,8 @@ void SSSInitialTask(void *task_data)
   /*This task is deleted because there is no need for it to run again */
   //error_code = OSTaskDel(OS_PRIO_SELF);
   //alt_uCOSIIErrorHandler(error_code, 0);
-  /*LCD_Init();
+  LCD_Init();
+  /*
   int sw, but;
   char Text[16] = "Requisitando aq";
   LCD_Show_Text(Text);
