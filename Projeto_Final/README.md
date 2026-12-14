@@ -20,7 +20,8 @@
   - [4.1 Banco de Registradores e Lógica Sequencial](#41-banco-de-registradores-e-lógica-sequencial)
   - [4.2 Caminho de Dados Combinacional (Classificação)](#42-caminho-de-dados-combinacional-classificação)
   - [4.3 Multiplexador de Saída](#43-multiplexador-de-saída)
-- [5. Conclusão e Ideias para Trabalhos Futuros](#5-conclusão-e-ideias-para-trabalhos-futuros)
+- [5. Vídeo de Funcionamento](#5-vídeo-de-funcionamento)
+- [6. Conclusão e Ideias para Trabalhos Futuros](#6-conclusão-e-ideias-para-trabalhos-futuros)
 
 ---
 
@@ -230,7 +231,13 @@ Por fim, o caminho de leitura para o barramento Avalon-MM é implementado por um
 
 ---
 
-## 5. Conclusão e Ideias para Trabalhos Futuros
+## 5. Vídeo de Funcionamento
+
+[![Vídeo de Funcionamento do Sistema](https://img.youtube.com/vi/XtWc3hBAjPQ/0.jpg)](https://youtu.be/XtWc3hBAjPQ)
+
+---
+
+## 6. Conclusão e Ideias para Trabalhos Futuros
 
 Com a integração desse conjunto de ferramentas, foi possível criar um protótipo satisfatório que simula um PMV integrado a um radar de trânsito comunicando-se com uma interface web, aplicando na prática os conhecimentos adquiridos ao longo da disciplina. A experiência construída durante o semestre e os aprendizados obtidos com o desenvolvimento do projeto serão muito úteis no estudo de sistemas embarcados, projetos de circuitos digitais, comunicação entre dispositivos por protocolos das camadas de rede e de aplicação, além de interfaces web, conhecimentos que nos auxiliarão ao longo do restante do curso.
 
