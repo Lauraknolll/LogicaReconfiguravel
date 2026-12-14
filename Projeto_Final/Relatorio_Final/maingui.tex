@@ -1,0 +1,290 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{microtype}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{times}
+\geometry{a4paper, left=3cm, right=2cm, top=3cm, bottom=2cm}
+\usepackage{indentfirst}
+\usepackage{fvextra}
+\usepackage{minted}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xurl}
+\captionsetup[listing]{name=Código}
+
+\usemintedstyle{vs}
+
+\setminted{
+    frame=single,
+    framesep=10pt,
+    linenos=true,
+    fontsize=\small,
+    breaklines=true,
+    tabsize=4,
+    bgcolor=white
+}
+
+% Usa \providecommand para evitar erro no Overleaf caso o pacote listings nao seja carregado
+\providecommand{\lstlistingname}{Código}
+
+\begin{document}
+
+
+
+%================================================================
+% dados instituição, disciplina e professor
+%================================================================
+
+\begin{titlepage}
+    \begin{center}
+
+        \includegraphics[width=0.5\textwidth]{logo/logo.png}
+        
+        UNIVERSIDADE TECNOLÓGICA FEDERAL DO PARANÁ\\
+                
+        DEPARTAMENTO ACADÊMICO DE ELETRÔNICA\\
+        
+        DISCIPLINA: LÓGICA RECONFIGURÁVEL\\
+        
+        DOCENTE: LUIZ FERNANDO COPETTI 
+        
+%================================================================
+% dados matéria, autor e data
+%================================================================
+
+        \vfill
+        
+        \textbf{RELATÓRIO DO PROJETO FINAL: SISTEMA DE RADAR E PAINEL DE MENSAGENS VARIÁVEIS (PMV)}
+        
+        \vspace{0.5cm}
+        
+        GUILHERME DE SOUZA CARNEIRO GARCIA \\
+        LAURA KNOLL GARCIA DE OLIVEIRA
+        
+        \vfill
+        Curitiba, Dezembro de 2026
+        
+    \end{center}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\section{Introdução}
+
+O sistema de radar e o painel de mensagens variáveis (PMV) é um sistema integrado que procura simular um painel de transito integrado a um radar. Conforme é enviado as informações para o painel, o sistema de radar autua o motorista de acordo com a velocidade e a placa, e também registra o total de multas por velocidade e número de rodízio, após isso, o sistema exibe as informações em um display LCD da placa e a velocidade, e do status da infração, além de interagir com os leds da placa Cyclone DE2. O objetivo com o projeto é simular um sistema que integra varios serviços diferentes: cliente/servidor Web, protocolo TCP/IP e servidor DHCP, protocolo HTTP, linguagem VHDL em uma FPGA junto a um sistema embarcado roda NIOS-II como processador, que possibilita ler código em C para a comunicação cliente/servidor e escrita/leituras nos periférico. Esse sistema támbem tem o objetivo de educar os motoristas em trânsito para criar um ambiente melhor para todos.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/PMV.jpg}
+    \caption{Exemplo de um Painel de Mensagens Variáveis (PMV) \cite{vlerick2011pmv}.}
+    \label{fig:pmv}
+\end{figure}
+
+
+
+
+\section{Fluxo de funcionamento}
+
+A seguir, será descrito todo o fluxo de funcionamento do sistema e como as técnologias introduzidas a cima são integradas
+
+\subsection{Cliente WEB}
+
+O fluxo de funcionamento começa na tela do computador, que executa um cliente Web que atua como centro de controle de tráfego. Dentro dele é possível configurar o IP do servidor que vai rodar o PMV, a velocídade máxima para a via o qual o radar estaria configurado e o número da placa para controle de rodízio, o cliente também atua como "sensor de velocidade" do radar que através de um arquivo csv, contêm uma lista de informações sobre o carro que passou naquele instante, como placa, velocidade, data e hora e manda ao servidor. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{images/pag_servidor.png}
+    \caption{Página Web do Servidor.}
+    \label{fig:paginaweb}
+\end{figure}
+
+A Figura \ref{fig:paginaweb} mostra a página, é possivel vizualizar os campos onde o usuário que controla o servidor pode digitar essas informações, ao clicar em "Enviar", o usuário poderá conferir o resultado da auditoria no preenchimento da tabela abaixo do botão enviar, que vai atualizando a cada vez que o PMV envia as informações de volta ao servidor, é possível também baixar o resultado das autuações clicando no botão "Baixar CSV" que transforma a tabela exibida na página em um arquivo .csv.
+
+Ao clicar no botão "Enviar", a página opera sob o javascript e toma as seguintes ações:
+
+\begin{enumerate}
+    \item Lê o IP digitado pelo usuário e confere foi escolhido um arquivo csv, senão devolve uma mensagem exigindo que o usuário selecione
+    \item Usa a a API FleReader para ler linha a linha da tabela CSV enviada pelo usuário, usa a diretiva async não bloqueante, assim o usuário pode interagir na pagina enquanto ocorre a leitura
+    \item Limpa o resultado anterior que pudesse estar gravado na tabela
+    \item Lê o conteudo do CSV e faz o split nas linhas presentes no arquivo, guardando elas em memória
+    \item Envia as configurações de radar para o servidor Web rodando na DE2 que controla o PMV e o hardware do radar, operando da seguinte maneira:
+    \begin{enumerate}
+        \item Lê a velocidade de limite da via e o digito de rodízio
+        \item Monta uma string no protocolo lido pela placa, no formato \url{CFG;<velocidade>;<rodizio>}
+        \item Envia a requisição HTTP do tipo text/plain e espera um retorno da placas
+    \end{enumerate}
+    \item O programa entra em um loop que, para cada veículo:
+    \begin{enumerate}
+        \item Remove espações extras entre as linhas
+        \item Envia o veículo para o servidor WEB na DE2 em text/plain, no formato \url{VEI;<placa>;<velocidade_veiculo>;<data_e_hora>^} (DD/MM/AAAA HH:MM:SS)
+        \item Espera a resposta em JSON do servidor com a análise dos resultados para atualizar a tabela
+        \item Aguarda dois segundos até mandar o próximo carro, assim o o DE2 consegue atualizar a mensagem no display LCD e nos LEDS da DE2
+    \end{enumerate}
+\end{enumerate}
+
+O botão de "Baixar CSV" junta as informações na tabela exibida pela página em arquivo CSV e entrega para o usuário baixar e armazenar no seu computador, para uma futura análise de dados, no formato: \url{placa;velocidade;limite;data_hora;status_vel;excesso_kmh;placa_restrita;horario_pico}, onde \texttt{status\_vel} indica se o usuário cometeu infração de velocidade, e o tipo da multa (0 para sem infração, 1 para média e 2 para grave), \texttt{excesso\_kmh} indica o quanto o usuário estava a mais, \texttt{placa\_restrita} indica se o veículo levou multa de rodízio e \texttt{horario\_pico} indica se o usuários estava andando em horário de pico (07:00 às 10:00, 12:00 às 13:00 e  17:00 às 20:00).
+
+
+\section{DE2}
+
+As informações processadas pelo navegador são enviadas a placa Cyclone II através do protocolo TCP/IP. O software rodando dentro da placa usa como base o projeto final de Geovana Franco Santos e Jimmy Yuji Tanamati Soares e que foi gentilmente compartilhado pelo professor, que por sua vez usa como base o projeto exemplo do simple\_server\_socket da altera. Ele utiliza o NIOS-II para a implementação do servidor WEB que se comunica com o cliente WEB e hardware do radar (userHW). Esse projeto implementa a obtenção do IP via DCHP e roda através do arquivos netword\_utilites.c e iniche\_init.c, que abstrai esse mecanismo. 
+
+Aqui o fluxo de informações é direto, então adaptamos todo o ciclo de recepção e transimissão de forma síncrona em uma uma única função que realiza o fluxo de recepção e parsing da requisição HTTP via socket, envia as informações para o userHW fazer o processamento do radar e escrever a resposta nos periféricos da tela LCD e nos leds, por fim enviar a resposta para o cliente WEB:
+
+\subsection{Recepção e Parsing HTTP}
+
+É criado um socket TCP que escuta a porta 80 (padrão HTTP), que fica esperando uma nova conexão com os pacotes que irão chegar lá do cliente web. Feita a conexão, os bytes que vão sendo carregados são diretamente passados a função phr\_parse\_request da biblioteca picohttpparser que quebra e valida os headers das requisições HTTP, validamos manualmente se toda a requisição (cabeçario+corpo) chegou monitorando o tamanho do fluxo de dados que deve corresponder ao content.lenght enviado na rede. Como descrito anteriormente, o cliente WEB manda dois tipos de mensagem, uma de configuração (CFG) e uma de veículo (VEI), que em sequência é tratada e enviada para o userHW configurar o radar ou processar os dados do veículo.
+
+Apos o radar processar os dados, o resultado é gravado numa váriavel de resposta, em formato de JSON, e formatado em uma resposta HTTP para ser enviado ao navegador. O navegador vai identificar o status OK na resposta para tratas os dados, mostrando-os na tabela e na contagem de autuações.
+
+
+\subsection{Interação Hardware do Radar (userHW) e Interação com Periféricos (Display LCD e LED's)}
+
+A interação com o sistema do radar é feito após o parsing do http a verificaçao de todos os bytes da requisição teraem chegos. Chamamos a função processar\_mensagem\_hw, que recebe o corpo da requisição e armazena as respostas do userHW em buffers. A primeira ação feita pela função é ler a mensagem e ver se é do tipo CFG ou VEI. Para referência a tabela \ref{tab:mapa_registradores} resume as principais portas do userHW
+
+\begin{table}[H]
+\centering
+\caption{Mapa de registradores e campos de bits do periférico \texttt{USER\_HW} (barramento Avalon-MM, base \texttt{0x01A82000}).}
+\label{tab:mapa_registradores}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} c l c p{7.8cm} @{}}
+\toprule
+\textbf{Offset} & \textbf{Registrador no VHDL} & \textbf{Bits} & \textbf{Descrição do Campo} \\
+\midrule
+\multicolumn{4}{@{}l@{}}{\textbf{Registradores de Escrita (\texttt{IOWR} / \texttt{ESCREVER = '1'})}} \\
+\midrule
+0 (\texttt{000}) & \texttt{REG\_VEL\_MEDIA\_WR} & \texttt{[31:10]} & Reservado (\texttt{0}) \\
+                 &                              & \texttt{[9:0]}   & Velocidade medida do veículo (0 a 1023 km/h) \\
+\cmidrule{1-4}
+1 (\texttt{001}) & \texttt{REG\_VEL\_VIA\_}            & \texttt{[31:14]} & Reservado (\texttt{0}) \\
+                 & \texttt{CARACTERE\_RODIZIO\_WR}     & \texttt{[13:10]} & Dígito final restrito no rodízio (0 a 9) \\
+                 &                                     & \texttt{[9:0]}   & Limite de velocidade da via (0 a 1023 km/h; a escrita também zera os contadores) \\
+\cmidrule{1-4}
+2 (\texttt{010}) & \texttt{REG\_4CARACTERES\_} & \texttt{[31:24]} & 1º caractere ASCII da placa (\texttt{placa[0]}) \\
+                 & \texttt{PLACA\_SUP\_WR}     & \texttt{[23:16]} & 2º caractere ASCII da placa (\texttt{placa[1]}) \\
+                 &                             & \texttt{[15:8]}  & 3º caractere ASCII da placa (\texttt{placa[2]}) \\
+                 &                             & \texttt{[7:0]}   & 4º caractere ASCII da placa (\texttt{placa[3]}) \\
+\cmidrule{1-4}
+3 (\texttt{011}) & \texttt{REG\_3CARACTERES\_} & \texttt{[31:24]} & Não utilizado (\texttt{0x00}) \\
+                 & \texttt{PLACA\_INF\_WR}     & \texttt{[23:16]} & 5º caractere ASCII da placa (\texttt{placa[4]}) \\
+                 &                             & \texttt{[15:8]}  & 6º caractere ASCII da placa (\texttt{placa[5]}) \\
+                 &                             & \texttt{[7:0]}   & 7º caractere ASCII da placa (\texttt{placa[6]}; os bits \texttt{[3:0]} contêm o dígito final 0--9) \\
+\cmidrule{1-4}
+4 (\texttt{100}) & \texttt{REG\_CARIMBO\_} & \texttt{[31:0]} & Horário em segundos do dia (0 a 86\,399 s; a escrita dispara o incremento dos contadores) \\
+                 & \texttt{TEMPO\_WR}      &                 & \\
+\midrule
+\multicolumn{4}{@{}l@{}}{\textbf{Registradores de Leitura (\texttt{IORD} / \texttt{LER = '1'})}} \\
+\midrule
+0 (\texttt{000}) & \texttt{REG\_STATUS\_RD} & \texttt{[31:4]} & Reservado (\texttt{0}) \\
+                 &                          & \texttt{[3]}    & Horário de pico (\texttt{0} = não, \texttt{1} = sim) \\
+                 &                          & \texttt{[2]}    & Infração de rodízio (\texttt{0} = regular, \texttt{1} = multa moderada) \\
+                 &                          & \texttt{[1:0]}  & Infração de velocidade (\texttt{00} = sem multa, \texttt{01} = moderada $\le 20\%$, \texttt{10} = grave $> 20\%$) \\
+\cmidrule{1-4}
+1 (\texttt{001}) & \texttt{REG\_QTD\_INFRACAO\_} & \texttt{[31:0]} & Total acumulado de infrações de velocidade no lote \\
+                 & \texttt{VEL\_RD}              &                 & \\
+\cmidrule{1-4}
+2 (\texttt{010}) & \texttt{REG\_QTD\_INFRACAO\_} & \texttt{[31:0]} & Total acumulado de infrações de rodízio no lote \\
+                 & \texttt{RODIZIO\_RD}          &                 & \\
+\cmidrule{1-4}
+3 (\texttt{011}) & \texttt{REG\_QTD\_}    & \texttt{[31:0]} & Total geral de infrações acumuladas no lote (velocidade + rodízio) \\
+                 & \texttt{INFRACAO\_RD}  &                 & \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{itemize}
+    \item Caso seja uma mensagem de configuração \url{CFG;<velocidade>;<rodizio>}, é escrito nos bits \url{[9:0]} o valor da velocidade e nos bits \url{[13:10]} é escrito o digito final, restrito no rodízio, do resgistrador \texttt{REG\_VEL\_MEDIA\_WR}, a escrita nesse registrador também zera os contadores de infração para o começo da contagem de um novo lote de veículos
+    \item Caso seja uma mensagem de veículo \url{VEI;<placa>;<velocidade_veiculo>;<data_e_hora>^} (DD/MM/AAAA HH:MM:SS) e seguido os seguintes passos:
+    \begin{enumerate}
+        \item Converte HH:MM:SS em segundos pela fórmula $seg_{dia} = hora*3600 + min*60 + seg$, armazenando na variável \url{seg_dia}
+        \item Divide a placa em parte superior e inferior, armazenando nas variaveis sup4 e inf3, respectivamente, com o auxilio da função empacotar\_chars().
+        \item É feito a escrita nos registradores do userHW, na seguinte ordem:
+        \begin{enumerate}
+            \item vel\_veículo (velocidade média) no registrador \url{REG\_VEL\_MEDIA\_WR}
+            \item sup4 em \url{REG\_4CARACTERES\_PLACA\_SUP\_WR}
+            \item inf3 em \url{REG\_3CARACTERES\_PLACA\_INF\_WR}
+            \item \url{seg_dia} em \url{REG\_CARIMBO\_TEMPO\_WR}, essa escrita dispara o incremento dos contadores interno do hardware
+        \end{enumerate}
+        \item Após isso é feito as seguintes leituras, nos seguintes registradores:
+        \begin{enumerate}
+            \item \url{REG_STATUS_RD}: Guarda o resultado da verificação da velocidade, ele guarda os seguintes valores: 0 para normal(estava dentro dos limites da via), 1 para multa moderada (até 20\% acima) e 2 para grave, nos bits \url{{1:0}}. No bit \url{2} é 1 se caiu no rodizio e no bit \url{3} se está em algum horário de pico (07:00 às 10:00, 12:00 às 13:00 e  17:00 às 20:00).
+            \item \url{REG_QTD_INFRACAO_VEL_RD}: Total de infrações acumulado por velocidade
+            \item \url{REG_QTD_INFRACAO_RODIZIO_RD}: Total de infrações acumulada por rodízio
+            \item \url{REG_QTD_INFRACAO_RD}: Total de infrações de todos os veículos já processados
+        \end{enumerate}
+    \end{enumerate}
+\end{itemize}
+
+Feitos a escritas e leituras necessários nos registradores do hardware do radar. Simulamos a parte do painel de mensagens variáveis (PMV) interagindo com os periféricos presentes na Cyclone-II.
+
+\begin{itemize}
+    \item LCD: Utilzamos a função lcd\_mostrar\_veiculo() para escrever no display LCD. Na primeira linha do display escrever \url{<PLACA> <VEL> km/h} e na segunda linha o status da multa, dando prioridade para multa grave, seguida de multa média, caso o veículo tenha cometido duas infrações (como andar acima de 20\% do limite da via e estar violando o rodízio)
+    \item LEDs: Utilizamos a função \url{leds_mostrar_veiculo()} para indicar visualmente o status da autuação: em caso normal, acende os LEDs verdes de 0 a 7 (\url{LED_GREEN_BASE[7:0]} = \url{0xFF}); em multa moderada, acende os 4 LEDs vermelhos de 0 a 3 (\url{LED_RED_BASE[17:0]} = \url{0x0000F}); e, para multa grave, acende todos os 18 LEDs vermelhos, de 0 a 17 (\url{LED_RED_BASE[17:0]} = \url{0x3FFFF}).
+\end{itemize}
+
+Por fim, servido segue os passos descritos na seção Recepção e Parsing HTTP para o envio da resposta.
+
+imagem do sistema funcionando
+
+\section{Hardware do Radar}
+
+O periférico fo \url{USER_HW} foi descrito em VHDL e integrado ao processador Nios II por meio da ferramenta Qsys como um componente escravo do barramento \textit{Avalon Memory-Mapped} (Avalon-MM). Sua interface externa opera sincronizada com o sinal de relógio do sistema (\url{CLK}, de 50 MHz) e possui sinal de reinicialização assíncrono ativo em nível alto (\url{RST}), sinais de controle de seleção e acesso (\url{CS}, \url{ESCREVER} e \url{LER}), um barramento de endereço de 3 bits (\url{ADD[2:0]}, endereçado por palavras de 32 bits) e barramentos de dados de escrita (\url{DADO_ESCRITA[31:0]}) e leitura (\url{DADO_LEITURA[31:0]}).
+
+Internamente, o circuito digital sintetizado divide-se em três blocos principais: banco de registradores e contadores síncronos, caminho de dados combinacional de classificação e multiplexador de leitura.
+
+\subsection{Banco de Registradores e Lógica Sequencial}
+
+A lógica sequencial é controlada por um processo sensível a \url{CLK} e \url{RST}. Quando \url{RST = '1'}, todos os cinco registradores de entrada e os três registradores de contagem são zerados. Na borda de subida do clock (\url{rising_edge(CLK)}), caso o periférico esteja selecionado para escrita (\url{CS = '1'} e \url{ESCREVER = '1'}), um decodificador sobre o endereço \url{ADD} armazena a palavra presente em \url{DADO_ESCRITA} no registrador correspondente (conforme mapeado na Tabela~\ref{tab:mapa_registradores}), com dois comportamentos especiais de controle em hardware:
+
+\begin{itemize}
+    \item \textbf{Reinicialização automática de lote (\url{ADD = "001"}):} Ao escrever uma nova configuração de via em \url{REG_VEL_VIA_CARACTERE_RODIZIO_WR}, o circuito zera simultaneamente os três contadores acumulados (\url{REG_QTD_INFRACAO_VEL_RD}, \url{REG_QTD_INFRACAO_RODIZIO_RD} e \url{REG_QTD_INFRACAO_RD}), preparando o hardware para um novo arquivo de tráfego sem exigir comandos extras do software.
+    \item \textbf{Gatilho de contabilização (\url{ADD = "100"}):} Como o software escreve o carimbo de tempo em \url{REG_CARIMBO_TEMPO_WR} por último na sequência de cada veículo, os sinais de velocidade medida e placa já se encontram estáveis nos registradores. Nesse mesmo ciclo de clock, comparadores habilitam somadores que incrementam \url{REG_QTD_INFRACAO_VEL_RD} (caso haja excesso de velocidade) e \url{REG_QTD_INFRACAO_RODIZIO_RD} (caso haja violação de rodízio). Para o contador geral do lote (\url{REG_QTD_INFRACAO_RD}), o circuito soma $+2$ quando o mesmo veículo comete ambas as infrações simultaneamente, ou $+1$ quando ocorre apenas uma delas.
+\end{itemize}
+
+\subsection{Caminho de Dados Combinacional (Classificação)}
+
+A avaliação individual de cada veículo ocorre de forma puramente combinacional, atualizando continuamente os bits do sinal \url{REG_STATUS_RD} a partir dos valores armazenados nos registradores de entrada:
+
+\begin{itemize}
+    \item \textbf{Classificador de velocidade (\url{REG_STATUS_RD[1:0]}):} Compara os 10 bits menos significativos da velocidade medida ($v_{\text{medida}}$, em \url{REG_VEL_MEDIA_WR[9:0]}) com o limite da via ($v_{\text{via}}$, em \url{REG_VEL_VIA_CARACTERE_RODIZIO_WR[9:0]}). Para verificar a tolerância de até $20\%$ acima do limite ($v_{\text{medida}} \le 1{,}2 \cdot v_{\text{via}}$) diretamente em hardware digital, sem utilizar unidades de ponto flutuante ou divisores, a inequação foi reescrita em aritmética inteira multiplicando ambos os termos por 5:
+    \[
+        5 \cdot v_{\text{medida}} \le 6 \cdot v_{\text{via}}
+    \]
+    Dessa forma, utilizando apenas multiplicadores e comparadores inteiros sem sinal (\url{unsigned}), um multiplexador de prioridade atribui \url{"00"} quando $v_{\text{medida}} \le v_{\text{via}}$ (sem multa), \url{"01"} quando $v_{\text{medida}} > v_{\text{via}}$ mas satisfaz a inequação acima (multa moderada) e \url{"10"} quando ultrapassa $20\%$ do limite (multa grave).
+
+    \item \textbf{Comparador de rodízio (\url{REG_STATUS_RD[2]}):} Compara os 4 bits do dígito configurado para o rodízio (\url{REG_VEL_VIA_CARACTERE_RODIZIO_WR[13:10]}) diretamente com os 4 bits menos significativos do último caractere da placa (\url{REG_3CARACTERES_PLACA_INF_WR[3:0]}). Como os dígitos numéricos de \texttt{'0'} a \texttt{'9'} na tabela ASCII ocupam os códigos hexadecimais de \url{0x30} a \url{0x39}, a parte inferior (\url{[3:0]}) já corresponde exatamente ao valor binário de 0 a 9, dispensando qualquer circuito adicional de conversão ASCII-para-binário.
+
+    \item \textbf{Detector de horário de pico (\url{REG_STATUS_RD[3]}):} Avalia o valor em segundos armazenado em \url{REG_CARIMBO_TEMPO_WR} em paralelo por três pares de comparadores, correspondentes às faixas das 07:00 às 10:00 (25\,200 a 36\,000 s), das 12:00 às 13:00 (43\,200 a 46\,800 s) e das 17:00 às 20:00 (61\,200 a 72\,000 s). As saídas das três faixas são combinadas por portas lógicas \texttt{AND} e \texttt{OR}, resultando em nível lógico \url{'1'} caso o veículo tenha passado dentro de qualquer um dos intervalos.
+\end{itemize}
+
+\subsection{Multiplexador de Saída}
+
+Por fim, o caminho de leitura para o barramento Avalon-MM é implementado por um multiplexador combinacional controlado pelos bits de endereço \url{ADD[2:0]}, que direciona para a porta \url{DADO_LEITURA} o registrador \url{REG_STATUS_RD} (\url{"000"}), \url{REG_QTD_INFRACAO_VEL_RD} (\url{"001"}), \url{REG_QTD_INFRACAO_RODIZIO_RD} (\url{"010"}) ou \url{REG_QTD_INFRACAO_RD} (\url{"011"}), entregando zero para os demais endereços não utilizados.
+
+
+\section{Conclusão e Ideias para Trabalhos Futuros}
+
+Com a integração desse conjunto de ferramentas, foi possível criar um protótipo satisfatório que simula um PMV integrado a um radar de trânsito comunicando-se com uma interface web, aplicando na prática os conhecimentos adquiridos ao longo da disciplina. A experiência construída durante o semestre e os aprendizados obtidos com o desenvolvimento do projeto serão muito úteis no estudo de sistemas embarcados, projetos de circuitos digitais, comunicação entre dispositivos por protocolos das camadas de rede e de aplicação, além de interfaces web, conhecimentos que nos auxiliarão ao longo do restante do curso.
+
+Para \textbf{trabalhos futuros}, outras equipes poderão incrementar novas funções de fiscalização de trânsito ao radar, como a medição de peso para veículos pesados. Há também a possibilidade de integrar dois dispositivos FPGA, em que um atue como ``sensor'' de pista enviando as leituras para o segundo dispositivo responsável pelo radar e pelo PMV, que por sua vez processa as autuações e se comunica com o cliente web, tornando o sistema mais modular e escalável. Há inúmeras possibilidades para expandir o projeto, e esperamos que equipes futuras possam aproveitar a base construída aqui.
+
+
+
+
+
+
+
+\renewcommand{\refname}{Referências Bibliográficas}
+\bibliographystyle{plain}
+\bibliography{referencia}
+\end{document}

@@ -26,10 +26,13 @@ architecture a_USER_HW of USER_HW is
 	signal vel_medida	: unsigned(9 downto 0);
 	signal caractere_rodizio : unsigned(3 downto 0);
 
+	--07:00 às 10:00
 	signal pico_inf_manha : integer := 25200;
 	signal pico_sup_manha : integer := 36000;
+	--12:00 às 13:00
 	signal pico_inf_meio_dia : integer := 43200;
 	signal pico_sup_meio_dia : integer := 46800;
+	--17:00 às 20:00
 	signal pico_inf_tarde : integer := 61200;
 	signal pico_sup_tarde : integer := 72000;
 

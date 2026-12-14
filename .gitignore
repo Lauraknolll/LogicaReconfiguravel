@@ -1,15 +1,45 @@
-﻿# Ignora as pastas do Quartus em QUALQUER nível de pasta do projeto
+# Pastas geradas pelo Quartus / Qsys em qualquer nível
 db/
 incremental_db/
 output_files/
 simulation/
 work/
+greybox_tmp/
+.qsys_edit/
 Rascunhos/
 
-# Ignora arquivos temporários por extensão em QUALQUER nível
+# Temporários do Quartus
 *.bak
 *.rpt
 *.qws
 *.flock
-.metadata/
+*.done
+*.smsg
+*.summary
+*.pin
+*.sld
+*.qdf
 *.zip
+
+# Eclipse / Nios II SBT (build intermediário)
+.metadata/
+obj/
+*.o
+*.d
+*.a
+*.objdump
+*.map
+
+# Temporários do LaTeX
+*.aux
+*.log
+*.toc
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.lol
+*.minted
+_minted*/

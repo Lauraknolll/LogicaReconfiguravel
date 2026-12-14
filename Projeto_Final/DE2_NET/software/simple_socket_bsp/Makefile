@@ -103,7 +103,7 @@ ACDS_VERSION := 13.0sp1
 # BUILD_NUMBER: 232
 
 SETTINGS_FILE := settings.bsp
-SOPC_FILE := C:/Users/laura/Documents/Logica/Projeto_Final/DE2_NET/system_0.sopcinfo
+SOPC_FILE := C:/altera/Projetos/LogicaReconfiguravel/Projeto_Final/DE2_NET/system_0.sopcinfo
 
 #-------------------------------------------------------------------------------
 #                             TOOL & COMMAND DEFINITIONS

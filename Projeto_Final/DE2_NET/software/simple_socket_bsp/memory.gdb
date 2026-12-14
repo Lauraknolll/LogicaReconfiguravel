@@ -1,7 +1,7 @@
 # memory.gdb - GDB memory region definitions
 #
 # Machine generated for CPU 'cpu_0' in SOPC Builder design 'system_0'
-# SOPC Builder design path: C:/Users/laura/Documents/Logica/Projeto_Final/DE2_NET/system_0.sopcinfo
+# SOPC Builder design path: C:/altera/Projetos/LogicaReconfiguravel/Projeto_Final/DE2_NET/system_0.sopcinfo
 #
 # Generated: Mon Dec 07 19:11:41 BRST 2026
 
